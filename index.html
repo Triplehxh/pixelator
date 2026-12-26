@@ -108,6 +108,14 @@
   /* preview */
   #boardWrap { overflow: auto; border-radius: 14px; background: #fff; margin: .6rem 0; max-height: 72vh; overscroll-behavior: contain; }
   #board { width: calc(100% * var(--bz, 1)); display: block; background: #fff; }
+  /* the bead picture stays on screen while placement and fine-tuning scroll underneath */
+  #boardDock { position: sticky; top: calc(env(safe-area-inset-top) + 54px); z-index: 5; background: var(--bg); margin: -.4rem -.75rem .6rem; padding: .4rem .75rem .5rem;
+    box-shadow: 0 8px 12px -10px rgba(0,0,0,.25); }
+  #boardDock #boardWrap { width: min(100%, 38vh); margin: 0 auto; }
+  #boardDock #legend span { flex: none; }
+  #boardDock #legend { flex-wrap: nowrap; overflow-x: auto; justify-content: safe center; white-space: nowrap; font-size: 13px; margin-top: .4rem; scrollbar-width: none; }
+  .panel.editing #boardDock { position: static; box-shadow: none; }
+  .panel.editing #boardDock #boardWrap { width: 100%; }
   #board.editing { touch-action: none; cursor: crosshair; }
   #legend { display: flex; flex-wrap: wrap; gap: .35rem 1rem; font-size: 15px; }
   #legend span { display: inline-flex; align-items: center; gap: .35rem; }
@@ -191,10 +199,40 @@
   <p class="hint" id="srcHint" hidden>Ausschnitt mit dem Finger über das Bild ziehen. Nur der helle Bereich wird zu Perlen.</p>
   <div class="row" style="margin-top:.5rem">
     <button id="cropReset" hidden>Ausschnitt zurücksetzen</button>
-    <button id="toPreview" type="button" hidden>Zur Vorschau →</button>
+    <button id="toPreview" type="button" class="main" hidden>Weiter: Platzieren →</button>
   </div>
 </section>
 
+</div>
+
+<div class="panel" id="tab-vorschau" role="tabpanel" aria-label="Vorschau" hidden>
+<section>
+  <h2>Vorschau <small id="sizeLabel">(24 × 24)</small></h2>
+  <label class="chk"><input type="checkbox" id="edit"> Bearbeiten</label>
+  <div id="editTools" hidden>
+    <div class="toolbar">
+      <span class="seg" role="radiogroup" aria-label="Werkzeug">
+        <button type="button" data-tool="pen" aria-pressed="true">✏️ Stift</button>
+        <button type="button" data-tool="pick" aria-pressed="false">💧 Pipette</button>
+        <button type="button" data-tool="fill" aria-pressed="false">🪣 Füllen</button>
+        <button type="button" data-tool="erase" aria-pressed="false">⌫ Radierer</button>
+      </span>
+    </div>
+    <div class="toolbar">
+      <label title="eigene Farbe" class="chk">Farbe&nbsp;<input type="color" id="penColor" value="#ff0000"></label>
+      <button type="button" id="undo">↶ Rückgängig</button>
+      <button type="button" id="zoomOut" aria-label="verkleinern">−</button>
+      <button type="button" id="zoomIn" aria-label="vergrößern">＋</button>
+      <button type="button" id="dropEdits" class="ghost">Verwerfen</button>
+    </div>
+    <p class="hint" style="margin:.3rem 0 0">Mit zwei Fingern zoomen und verschieben.</p>
+  </div>
+  <div id="editPal" hidden></div>
+</section>
+<div id="boardDock">
+  <div id="boardWrap"><canvas id="board" width="600" height="600"></canvas></div>
+  <div id="legend"></div>
+</div>
 <section>
   <h2>Platzierung</h2>
   <label class="s wide">Platten
@@ -244,34 +282,6 @@
   <div id="palette"></div>
   <div class="row" style="margin-top:1rem"><button id="reset" type="button">Alle Einstellungen zurücksetzen</button></div>
   </details>
-</section>
-</div>
-
-<div class="panel" id="tab-vorschau" role="tabpanel" aria-label="Vorschau" hidden>
-<section>
-  <h2>Vorschau <small id="sizeLabel">(24 × 24)</small></h2>
-  <label class="chk"><input type="checkbox" id="edit"> Bearbeiten</label>
-  <div id="editTools" hidden>
-    <div class="toolbar">
-      <span class="seg" role="radiogroup" aria-label="Werkzeug">
-        <button type="button" data-tool="pen" aria-pressed="true">✏️ Stift</button>
-        <button type="button" data-tool="pick" aria-pressed="false">💧 Pipette</button>
-        <button type="button" data-tool="fill" aria-pressed="false">🪣 Füllen</button>
-        <button type="button" data-tool="erase" aria-pressed="false">⌫ Radierer</button>
-      </span>
-    </div>
-    <div class="toolbar">
-      <label title="eigene Farbe" class="chk">Farbe&nbsp;<input type="color" id="penColor" value="#ff0000"></label>
-      <button type="button" id="undo">↶ Rückgängig</button>
-      <button type="button" id="zoomOut" aria-label="verkleinern">−</button>
-      <button type="button" id="zoomIn" aria-label="vergrößern">＋</button>
-      <button type="button" id="dropEdits" class="ghost">Verwerfen</button>
-    </div>
-    <p class="hint" style="margin:.3rem 0 0">Mit zwei Fingern zoomen und verschieben.</p>
-  </div>
-  <div id="editPal" hidden></div>
-  <div id="boardWrap"><canvas id="board" width="600" height="600"></canvas></div>
-  <div id="legend"></div>
 </section>
 
 <section>
@@ -958,7 +968,7 @@ function setTool(t) { tool = t; document.querySelectorAll('[data-tool]').forEach
 document.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
 $('edit').addEventListener('input', () => {
   const on = $('edit').checked;
-  $('editTools').hidden = $('editPal').hidden = !on; $('board').classList.toggle('editing', on);
+  $('editTools').hidden = $('editPal').hidden = !on; $('board').classList.toggle('editing', on); $('tab-vorschau').classList.toggle('editing', on);
   if (on) renderEditPal(); else setZoom(1);
 });
 // Zoom of the preview while editing: buttons or two fingers (pinch to zoom, move to pan).
