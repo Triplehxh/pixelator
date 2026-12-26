@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixelator</title>
+<meta name="theme-color" content="#2a5bd7">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root { color-scheme: light; --line: #d5d8dc; --accent: #2a5bd7; }
+  * { box-sizing: border-box; min-width: 0; }
+  [hidden] { display: none !important; }
+  #align button { padding: .3rem 0; }
+  [data-tool][aria-pressed=true] { background: #2a5bd7; color: #fff; border-color: #2a5bd7; }
+  #designs { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: .5rem; margin-top: .5rem; }
+  #designs figure { margin: 0; border: 1px solid var(--line); border-radius: 8px; padding: .4rem; text-align: center; font-size: 13px; }
+  #designs img { width: 100%; image-rendering: pixelated; background: #222; border-radius: 4px; display: block; }
+  #designs .row { justify-content: center; gap: .3rem; margin-top: .3rem; }
+  #editPal { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .4rem; }
+  #editPal button { width: 2rem; height: 2rem; border-radius: 50%; padding: 0; border: 2px solid #222; }
+  #board.editing { touch-action: none; cursor: crosshair; }
+  #align button[aria-pressed=true] { background: #2a5bd7; color: #fff; border-color: #2a5bd7; }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 760px; margin: 0 auto; padding: 1rem; color: #15171a; background: #f6f7f8; }
+  h1 { font-size: 1.6rem; margin: .2rem 0 1rem; }
+  section { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 1rem; margin-bottom: 1rem; }
+  h2 { font-size: 1.1rem; margin: 0 0 .6rem; }
+  button { font: inherit; min-height: 44px; padding: .5rem 1rem; border-radius: 8px; border: 1px solid #b9bec5; background: #fff; cursor: pointer; }
+  button.main { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+  button:disabled { opacity: .45; cursor: default; }
+  .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .4rem 1rem; margin-top: .8rem; }
+  label.s { display: grid; grid-template-columns: 7.5em 1fr 3em; align-items: center; gap: .4rem; font-size: 15px; }
+  label.s output { text-align: right; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; }
+  select, input[type=text] { font: inherit; font-size: 16px; padding: .35rem; border-radius: 6px; border: 1px solid #b9bec5; }
+  #status { font-weight: 600; margin-top: .5rem; }
+  #results { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: .4rem; margin-top: .6rem; }
+  #results button { padding: 0; aspect-ratio: 1; overflow: hidden; background: #eee; border-radius: 8px; }
+  #results img { width: 100%; height: 100%; object-fit: cover; display: block; image-rendering: pixelated; }
+  #src { width: 100%; max-width: 560px; display: block; margin: .6rem auto 0; touch-action: none; cursor: crosshair; border-radius: 6px; }
+  #board { width: 100%; max-width: 560px; display: block; margin: .5rem auto; background: #fff; }
+  #legend { display: flex; flex-wrap: wrap; gap: .3rem .9rem; font-size: 15px; margin-top: .4rem; }
+  #legend span { display: inline-flex; align-items: center; gap: .35rem; }
+  #legend i { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid #222; display: inline-block; }
+  #palette { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .4rem; }
+  #palette label { display: inline-flex; align-items: center; gap: .25rem; font-size: 14px; border: 1px solid var(--line); border-radius: 20px; padding: .15rem .5rem .15rem .25rem; }
+  #palette i { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #222; display: inline-block; }
+  progress { width: 100%; height: 10px; }
+  #log { background: #111; color: #9f9; font: 12px/1.4 monospace; height: 220px; overflow: auto; padding: .5rem; white-space: pre-wrap; border-radius: 6px; }
+  details summary { cursor: pointer; font-weight: 600; }
+  .hint { color: #5b6168; font-size: 14px; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<h1>Pixelator</h1>
+
+<section>
+  <h2>1. Verbinden</h2>
+  <div class="row">
+    <button id="connectSmart" class="main">Pixelator suchen</button>
+    <button id="connect">Alle Geräte</button>
+    <button id="disconnect" disabled>Trennen</button>
+  </div>
+  <div id="status">Nicht verbunden</div>
+</section>
+
+<section>
+  <h2>2. Bild in Perlen umwandeln</h2>
+  <form class="row" id="searchForm">
+    <input type="search" id="q" placeholder="Bild online suchen, z. B. Katze" style="flex:1 1 200px; font-size:16px; padding:.45rem; border-radius:6px; border:1px solid #b9bec5">
+    <label><input type="checkbox" id="pixOnly" checked> nur Pixel-Art</label>
+    <button class="main">Suchen</button>
+  </form>
+  <div id="results"></div>
+  <div class="row" id="moreRow" hidden><button id="more">Mehr Ergebnisse</button></div>
+  <p class="hint">Suche über Openverse: frei lizenzierte Bilder. Die Quelle steht unter dem gewählten Bild.</p>
+  <div class="row">
+    <span class="hint">oder eigenes Bild:</span>
+    <input type="file" id="file" accept="image/*">
+    <button id="cropReset" disabled>Ausschnitt zurücksetzen</button>
+  </div>
+  <p class="hint" id="credit"></p>
+  <canvas id="src" width="600" height="10" hidden></canvas>
+  <p class="hint" id="srcHint" hidden>Ausschnitt mit Finger oder Maus über das Bild ziehen. Nur der helle Bereich wird zu Perlen.</p>
+  <label class="s" style="margin-top:.6rem; grid-template-columns: 7.5em 1fr">Platten
+    <select id="layout">
+      <option value="1x1">1 Platte (24 × 24)</option>
+      <option value="2x1">2 nebeneinander (48 × 24)</option>
+      <option value="1x2">2 übereinander (24 × 48)</option>
+      <option value="2x2">4 Platten, 2 × 2 (48 × 48)</option>
+    </select>
+  </label>
+  <div class="row" style="margin-top:.4rem; align-items:center">
+    <span class="hint" style="width:7.5em">Ausrichten</span>
+    <div id="align" role="group" aria-label="Bild ausrichten" style="display:grid; grid-template-columns:repeat(3, 2.6rem); gap:.25rem">
+      <button type="button" data-a="0,0" aria-label="oben links">↖</button><button type="button" data-a=".5,0" aria-label="oben">↑</button><button type="button" data-a="1,0" aria-label="oben rechts">↗</button>
+      <button type="button" data-a="0,.5" aria-label="links">←</button><button type="button" data-a=".5,.5" aria-label="Mitte">•</button><button type="button" data-a="1,.5" aria-label="rechts">→</button>
+      <button type="button" data-a="0,1" aria-label="unten links">↙</button><button type="button" data-a=".5,1" aria-label="unten">↓</button><button type="button" data-a="1,1" aria-label="unten rechts">↘</button>
+    </div>
+    <span class="hint">schiebt das Motiv bündig an den Rand. Ist es größer als die Fläche, zeigt es diesen Teil.</span>
+  </div>
+  <div class="grid2">
+    <label class="s">Modus
+      <select id="mode" style="grid-column: span 2">
+        <option value="beads">Perlen-Vorlage (Raster erkennen)</option>
+        <option value="mode">Pixel-Art (häufigste Farbe)</option>
+        <option value="mean">Foto (Mischfarbe)</option>
+        <option value="dither">Foto mit Rasterung</option>
+      </select>
+    </label>
+    <label class="s"><span><input type="checkbox" id="trim" checked> Rand weg</span><span class="hint">schneidet leeren Rand ab</span></label>
+    <label class="s"><span><input type="checkbox" id="dropBg" checked> Hintergrund leer</span><span class="hint">Hintergrund bekommt keine Perle</span></label>
+    <label class="s">Toleranz <input type="range" id="bgTol" min="0" max="60" value="18"><output></output></label>
+    <label class="s">Zoom <input type="range" id="zoom" min="50" max="400" value="100"><output></output></label>
+    <label class="s">Links/Rechts <input type="range" id="ox" min="-100" max="100" value="0"><output></output></label>
+    <label class="s">Oben/Unten <input type="range" id="oy" min="-100" max="100" value="0"><output></output></label>
+    <label class="s">Helligkeit <input type="range" id="bri" min="-60" max="60" value="0"><output></output></label>
+    <label class="s">Kontrast <input type="range" id="con" min="-60" max="60" value="0"><output></output></label>
+    <label class="s">Sättigung <input type="range" id="sat" min="-100" max="100" value="0"><output></output></label>
+  </div>
+  <p class="hint" id="gridHint"></p>
+  <label style="display:block; margin-top:.6rem"><input type="checkbox" id="real" checked> Echte Farben senden <span class="hint">(jedes Feld in seiner Bildfarbe; aus = nur die 16 Farben der Original-App)</span></label>
+  <label style="display:block; margin-top:.4rem"><input type="checkbox" id="hama"> In Hama-Farben umwandeln <span class="hint">(Perlenliste zum Nachstecken; der Pixelator zeigt dann die nächste seiner 16 Farben)</span></label>
+  <p class="hint" id="palHint"></p>
+  <div class="row" style="gap:.4rem"><button id="palAll" type="button">alle</button><button id="palNone" type="button">keine</button></div>
+  <div id="palette"></div>
+  <div class="row" style="margin-top:.8rem"><button id="reset" type="button">Alle Einstellungen zurücksetzen</button></div>
+</section>
+
+<section>
+  <h2>3. Vorschau <span id="sizeLabel">(24 × 24)</span></h2>
+  <div class="row" style="margin-top:.4rem">
+    <label><input type="checkbox" id="edit"> Bearbeiten</label>
+    <span id="editTools" hidden style="display:contents">
+      <span role="radiogroup" aria-label="Werkzeug" class="row" style="gap:.25rem; margin:0">
+        <button type="button" data-tool="pen" aria-pressed="true">✏️ Stift</button>
+        <button type="button" data-tool="pick" aria-pressed="false">💧 Pipette</button>
+        <button type="button" data-tool="fill" aria-pressed="false">🪣 Füllen</button>
+        <button type="button" data-tool="erase" aria-pressed="false">⌫ Radierer</button>
+      </span>
+      <label title="eigene Farbe">Farbe <input type="color" id="penColor" value="#ff0000"></label>
+      <button type="button" id="undo">↶ Rückgängig</button>
+      <button type="button" id="dropEdits">Änderungen verwerfen</button>
+    </span>
+  </div>
+  <div id="editPal" hidden></div>
+  <canvas id="board" width="600" height="600"></canvas>
+  <div id="legend"></div>
+  <label class="s" style="margin-top:.6rem; grid-template-columns: 11em 1fr">Leere Felder leuchten
+    <select id="emptyAs">
+      <option value="auto">automatisch (Farbe, die im Bild nicht vorkommt)</option>
+      <option value="off">aus (wie Schwarz)</option>
+      <option value="2">Weiß</option>
+      <option value="1">Grau</option>
+    </select>
+  </label>
+  <p class="hint" id="emptyHint"></p>
+  <div class="row" style="margin-top:.8rem">
+    <select id="plate" hidden aria-label="Platte"></select>
+    <button id="sendImg" class="main" disabled>An Pixelator senden</button>
+  </div>
+  <progress id="progress" value="0" max="1"></progress>
+  <h3 style="margin:1rem 0 .3rem; font-size:16px">Farbe für Farbe</h3>
+  <div class="row">
+    <button id="stepPrev" type="button" aria-label="vorherige Farbe">◀</button>
+    <button id="stepNext" type="button" aria-label="nächste Farbe">▶</button>
+    <select id="stepMode"><option value="single">nur diese Farbe</option><option value="build">aufbauend</option></select>
+    <select id="stepRest"><option value="dim">Rest schwach grau</option><option value="white">Rest weiß</option><option value="off">Rest aus</option></select>
+    <button id="stepAll" type="button">Ganzes Bild</button>
+  </div>
+  <p class="hint" id="stepHint">Mit ▶ leuchtet nur die erste Farbe (die häufigste), dann die nächste. Ist der Pixelator verbunden, wird jeder Schritt sofort gesendet.</p>
+</section>
+
+<section>
+  <h2>4. Gespeicherte Bilder</h2>
+  <div class="row">
+    <button id="saveDesign" type="button" class="main">Vorschau speichern</button>
+    <button id="exportDesign" type="button">Als Datei speichern</button>
+    <label class="hint">Datei öffnen <input type="file" id="importDesign" accept=".json,application/json"></label>
+  </div>
+  <p class="hint">Gespeichert wird das fertige Perlenbild mit deinen Korrekturen, im Browser dieses Geräts. Als Datei kannst du es sichern oder auf ein anderes Gerät bringen.</p>
+  <div id="designs"></div>
+</section>
+
+<section>
+  <details>
+    <summary>Technik: Befehle und Log</summary>
+    <div class="row" style="margin:.6rem 0">
+      <button class="cmd" data-hex="09 00 00 00 00 00 00 00" disabled>System-Version</button>
+      <button class="cmd" data-hex="08 00 00 00 00 00 00 00" disabled>SD-Id</button>
+      <input type="text" id="raw" value="09 00 00 00 00 00 00 00" style="flex:1 1 220px; font-family:monospace">
+      <button id="sendRaw" disabled>Senden</button>
+    </div>
+    <div id="log"></div>
+    <button id="clear" style="margin-top:.5rem">Log leeren</button>
+  </details>
+</section>
+
+<script>
+{
+// ---- Device protocol (from the original app) ----
+// Service ffe0, one characteristic ffe6 for write + notify. Image: header [01 00 00 00 pkt 00 batch 00],
+// 24x24 cells as big-endian 16-bit device colour codes, 48-byte packets, 8 per batch, "OK" per batch, "Done" at the end.
+const CHAR_UUIDS = ['0000ffe6-0000-1000-8000-00805f9b34fb', '0000ffe3-0000-1000-8000-00805f9b34fb'];
+const SERVICES = [0xffe0, 0xfff0, 0xffd0, 0xae00, 0xff00, 0xfee7, 0x1800, 0x180a];
+const N = 24, PKT = 48, BATCH = 8;
+// Bead palette of the original app: screen colour + the code the device's LEDs expect
+const PALETTE = [
+  ['Schwarz', '#000000', '0000'], ['Grau', '#9daab3', '4208'], ['Weiß', '#ffffff', 'E71C'], ['Braun', '#9b6742', '6100'],
+  ['Orange', '#f78f2a', 'E400'], ['Rot', '#ff0629', 'E000'], ['Rosa', '#ff76a5', 'E20C'], ['Flieder', '#ca5cea', '8014'],
+  ['Lila', '#8828ff', '400C'], ['Dunkelblau', '#2a3b88', '0008'], ['Blau', '#3573ff', '0018'], ['Hellblau', '#3dc5f6', '461C'],
+  ['Gelb', '#ffc00e', 'E700'], ['Hellgrün', '#71da78', '4704'], ['Grün', '#33cd26', '0300'], ['Dunkelgrün', '#3e9f36', '0100'],
+].map(([name, hex, code]) => ({ name, hex, code: parseInt(code, 16), rgb: [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)) }));
+// Hama Midi beads the image is matched against; colour values approximated from bead charts.
+// shortcut: hand-picked approximate RGB values, replace with measured ones if colours look off
+const HAMA = [
+  ['01', 'Weiß', '#ecedeD'], ['02', 'Creme', '#f0e6c0'], ['03', 'Gelb', '#f2c200'], ['04', 'Orange', '#ee6a2a'],
+  ['05', 'Rot', '#c2252e'], ['06', 'Rosa', '#e88fa6'], ['07', 'Lila', '#6b4a8e'], ['08', 'Dunkelblau', '#2b4592'],
+  ['09', 'Hellblau', '#3b6fc0'], ['10', 'Grün', '#1e7a4a'], ['11', 'Hellgrün', '#4cb07a'], ['12', 'Braun', '#5a3e2e'],
+  ['17', 'Grau', '#8a8d8f'], ['18', 'Schwarz', '#2b2b2d'], ['20', 'Rotbraun', '#86392b'], ['21', 'Hellbraun', '#b3794a'],
+  ['22', 'Dunkelrot', '#9e2a33'], ['26', 'Hautfarbe', '#e7a68f'], ['27', 'Beige', '#ddb98f'], ['28', 'Dunkelgrün', '#2f4a36'],
+  ['30', 'Weinrot', '#6e2236'], ['31', 'Türkis', '#5fa2b4'], ['32', 'Pink', '#f2368b'], ['43', 'Pastellgelb', '#f3ea8e'],
+  ['44', 'Pastellrot', '#ee6a6e'], ['45', 'Pastelllila', '#a38bd3'], ['46', 'Pastellblau', '#79a8e2'], ['47', 'Pastellgrün', '#8bd9a5'],
+  ['48', 'Pastellrosa', '#e4a6d3'], ['49', 'Azurblau', '#3fa4d8'], ['60', 'Teddybraun', '#a8743a'], ['70', 'Hellgrau', '#c2c4c3'],
+  ['71', 'Dunkelgrau', '#4f5355'], ['83', 'Petrol', '#2a6f80'],
+].map(([nr, name, hex]) => ({ nr, name, hex: hex.toLowerCase(), rgb: [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)) }));
+
+const $ = id => document.getElementById(id);
+let device, ch, img = null, grid = new Array(N * N).fill(-1), step = 0, busy = false, GW = N, GH = N, plateNo = 0, align = [.5, .5], real = new Array(N * N).fill(null); // real: true colour per cell // step: 0 = whole picture, k = k-th colour
+const msgs = [];
+
+// ---- colour maths: nearest palette colour in CIE Lab ----
+function lab([r, g, b]) {
+  const f = c => (c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  const [R, G, B] = [f(r), f(g), f(b)];
+  const x = (R * .4124 + G * .3576 + B * .1805) / .95047, y = R * .2126 + G * .7152 + B * .0722, z = (R * .0193 + G * .1192 + B * .9505) / 1.08883;
+  const t = v => v > 0.008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116;
+  return [116 * t(y) - 16, 500 * (t(x) - t(y)), 200 * (t(y) - t(z))];
+}
+PALETTE.forEach(p => p.lab = lab(p.rgb));
+HAMA.forEach(p => p.lab = lab(p.rgb));
+PALETTE.forEach((p, i) => { p.dev = i; p.nr = ''; });
+// colours the picture is matched to: the device's own 16 (default, closest to what is sent) or Hama beads
+let LIST = PALETTE;
+// CIEDE2000: plain Lab distance sends teal to grey; this keeps hues apart like the eye does
+function dist([L1, a1, b1], [L2, a2, b2]) {
+  const rad = Math.PI / 180, C1 = Math.hypot(a1, b1), C2 = Math.hypot(a2, b2), Cb7 = ((C1 + C2) / 2) ** 7;
+  const G = .5 * (1 - Math.sqrt(Cb7 / (Cb7 + 25 ** 7))), a1p = (1 + G) * a1, a2p = (1 + G) * a2;
+  const C1p = Math.hypot(a1p, b1), C2p = Math.hypot(a2p, b2);
+  const h1 = (Math.atan2(b1, a1p) / rad + 360) % 360, h2 = (Math.atan2(b2, a2p) / rad + 360) % 360;
+  let dh = h2 - h1; if (C1p * C2p === 0) dh = 0; else if (dh > 180) dh -= 360; else if (dh < -180) dh += 360;
+  const dL = L2 - L1, dC = C2p - C1p, dH = 2 * Math.sqrt(C1p * C2p) * Math.sin(dh / 2 * rad);
+  const Lb = (L1 + L2) / 2, Cbp = (C1p + C2p) / 2;
+  let hb = h1 + h2; if (C1p * C2p !== 0) hb = Math.abs(h1 - h2) <= 180 ? hb / 2 : hb < 360 ? (hb + 360) / 2 : (hb - 360) / 2;
+  const T = 1 - .17 * Math.cos((hb - 30) * rad) + .24 * Math.cos(2 * hb * rad) + .32 * Math.cos((3 * hb + 6) * rad) - .2 * Math.cos((4 * hb - 63) * rad);
+  const SL = 1 + .015 * (Lb - 50) ** 2 / Math.sqrt(20 + (Lb - 50) ** 2), SC = 1 + .045 * Cbp, SH = 1 + .015 * Cbp * T;
+  const Cp7 = Cbp ** 7, RT = -Math.sin(2 * 30 * Math.exp(-(((hb - 275) / 25) ** 2)) * rad) * 2 * Math.sqrt(Cp7 / (Cp7 + 25 ** 7));
+  return (dL / SL) ** 2 + (dC / SC) ** 2 + (dH / SH) ** 2 + RT * (dC / SC) * (dH / SH);
+}
+// cache: photos repeat colours a lot, and DE2000 is slow
+const nearCache = new Map();
+// nearest colour of `list` (default: Hama beads) among the indices in `allowed`
+function nearest(rgb, allowed, list = LIST) {
+  const key = (list === HAMA ? 'h' : 'p') + allowed.join() + '|' + rgb.map(v => Math.round(v) >> 2).join();
+  let best = nearCache.get(key);
+  if (best !== undefined) return best;
+  const l = lab(rgb); let bd = Infinity; best = allowed[0];
+  for (const i of allowed) { const d = dist(l, list[i].lab); if (d < bd) { bd = d; best = i; } }
+  if (nearCache.size > 200000) nearCache.clear();
+  nearCache.set(key, best);
+  return best;
+}
+// each Hama bead is shown on the Pixelator in its closest device colour
+{ const dev = PALETTE.map((_, i) => i);
+  HAMA.forEach(h => h.dev = nearest(h.rgb, dev, PALETTE));
+  const all = HAMA.map((_, i) => i), nr = i => HAMA[i].nr;
+  console.assert(nr(nearest([250, 250, 250], all, HAMA)) === '01' && nr(nearest([20, 20, 20], all, HAMA)) === '18'
+    && PALETTE[HAMA.find(h => h.nr === '18').dev].name === 'Schwarz' && PALETTE[HAMA.find(h => h.nr === '01').dev].name === 'Weiß', 'palette self-check'); }
+
+// ---- image -> 24x24 bead grid ----
+const K = 8, S = N * K; // sample each cell with KxK sub-pixels
+const work = document.createElement('canvas'); work.width = work.height = S;
+const wctx = work.getContext('2d', { willReadFrequently: true });
+let trimBox = null, bgRGB = [255, 255, 255];
+
+function detectBackground(im) {
+  // most common colour among the border pixels of a small copy
+  const c = document.createElement('canvas'), s = 64; c.width = c.height = s;
+  const g = c.getContext('2d'); g.drawImage(im, 0, 0, s, s);
+  const d = g.getImageData(0, 0, s, s).data, count = new Map();
+  for (let i = 0; i < s; i++) for (const [x, y] of [[i, 0], [i, s - 1], [0, i], [s - 1, i]]) {
+    const o = (y * s + x) * 4; if (d[o + 3] < 128) continue;
+    const key = [d[o], d[o + 1], d[o + 2]].map(v => v >> 4).join();
+    count.set(key, (count.get(key) || 0) + 1);
+  }
+  if (!count.size) return [255, 255, 255];
+  const top = [...count].sort((a, b) => b[1] - a[1])[0][0].split(',').map(v => (+v << 4) + 8);
+  return top;
+}
+function isBg(r, g, b, a, tol) {
+  return a < 128 || (Math.abs(r - bgRGB[0]) + Math.abs(g - bgRGB[1]) + Math.abs(b - bgRGB[2])) / 3 <= tol;
+}
+function findTrim(im, tol) {
+  const c = document.createElement('canvas'), sc = Math.min(1, 400 / Math.max(im.width, im.height));
+  c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc);
+  const g = c.getContext('2d'); g.drawImage(im, 0, 0, c.width, c.height);
+  const d = g.getImageData(0, 0, c.width, c.height).data;
+  let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+    const o = (y * c.width + x) * 4;
+    if (!isBg(d[o], d[o + 1], d[o + 2], d[o + 3], tol)) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  }
+  if (x1 < 0) return { x: 0, y: 0, w: im.width, h: im.height };
+  return { x: x0 / sc, y: y0 / sc, w: (x1 - x0 + 1) / sc, h: (y1 - y0 + 1) / sc };
+}
+
+function adjust(r, g, b) {
+  const bri = +$('bri').value * 2, con = 1 + $('con').value / 100, sat = 1 + $('sat').value / 100;
+  const gray = .299 * r + .587 * g + .114 * b;
+  return [r, g, b].map(v => {
+    v = gray + (v - gray) * sat;
+    v = (v - 128) * con + 128 + bri;
+    return v < 0 ? 0 : v > 255 ? 255 : v;
+  });
+}
+
+// ---- crop: auto-trim, or a box the user drags on the source picture ----
+let userBox = null, srcScale = 1;
+function currentBox() { return userBox || ($('trim').checked && trimBox) || { x: 0, y: 0, w: img.width, h: img.height }; }
+function drawSrc(box) {
+  const cv = $('src'), g = cv.getContext('2d');
+  srcScale = Math.min(cv.width / img.width, 420 / img.height);
+  cv.height = Math.round(img.height * srcScale);
+  const W = Math.round(img.width * srcScale);
+  g.clearRect(0, 0, cv.width, cv.height);
+  g.drawImage(img, 0, 0, W, cv.height);
+  g.fillStyle = 'rgba(0,0,0,.45)'; // dim everything outside the box
+  const [x, y, w, h] = [box.x, box.y, box.w, box.h].map(v => v * srcScale);
+  g.fillRect(0, 0, W, y); g.fillRect(0, y + h, W, cv.height - y - h); g.fillRect(0, y, x, h); g.fillRect(x + w, y, W - x - w, h);
+  g.strokeStyle = '#2a5bd7'; g.lineWidth = 3; g.strokeRect(x, y, w, h);
+}
+{
+  const cv = $('src'); let start = null;
+  const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width / srcScale, (e.clientY - r.top) * cv.height / r.height / srcScale]; };
+  cv.addEventListener('pointerdown', e => { if (!img) return; start = pos(e); cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', e => {
+    if (!start) return;
+    const [x, y] = pos(e), x0 = Math.max(0, Math.min(start[0], x)), y0 = Math.max(0, Math.min(start[1], y));
+    const x1 = Math.min(img.width, Math.max(start[0], x)), y1 = Math.min(img.height, Math.max(start[1], y));
+    if (x1 - x0 < 4 || y1 - y0 < 4) return; // a tap, not a drag
+    userBox = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    $('cropReset').disabled = false; update();
+  });
+  const end = () => { start = null; };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  $('cropReset').onclick = () => { userBox = null; $('cropReset').disabled = true; update(); };
+}
+
+function allowedColors() { return LIST.map((_, i) => i).filter(i => $('pc' + i).checked); }
+
+// ---- bead templates: find bead pitch and position, then read every bead's own colour ----
+// Resampling a bead picture onto 24x24 mixes neighbouring beads and the peg board; this reads one bead per cell.
+function autocorr(q, lag) { let s = 0; for (let i = 0; i + lag < q.length; i++) s += q[i] * q[i + lag]; return s / (q.length - lag); }
+function findPitch(profile) {
+  const n = profile.length, m = profile.reduce((a, b) => a + b) / n, q = profile.map(v => v - m), v0 = autocorr(q, 0);
+  const a = []; let mx = 0;
+  for (let l = 4; l < n / 4; l++) { a[l] = autocorr(q, l); if (a[l] > mx) mx = a[l]; }
+  let l0 = 0;
+  for (let l = 5; l < a.length - 1; l++) if (a[l] > a[l - 1] && a[l] >= a[l + 1] && a[l] > .5 * mx && a[l] > .1 * v0) { l0 = l; break; }
+  if (!l0) return 0;
+  // refine on the k-th repeat so a fraction of a pixel per bead does not add up across the picture
+  const k = Math.max(1, Math.floor(n / 2 / l0)); let best = -Infinity, bl = l0 * k;
+  for (let l = Math.round(k * (l0 - .5)); l <= Math.round(k * (l0 + .5)); l++) { const v = autocorr(q, l); if (v > best) { best = v; bl = l; } }
+  const y0 = autocorr(q, bl - 1), y2 = autocorr(q, bl + 1), d = y0 - 2 * best + y2;
+  return (bl + (d < 0 ? .5 * (y0 - y2) / d : 0)) / k;
+}
+function beadGrid(box, tol, dropBg, allowed) {
+  const sc = Math.min(1, 720 / Math.max(box.w, box.h)), W = Math.round(box.w * sc), H = Math.round(box.h * sc);
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'); g.drawImage(img, box.x, box.y, box.w, box.h, 0, 0, W, H);
+  const d = g.getImageData(0, 0, W, H).data;
+  const lum = (x, y) => { const o = (y * W + x) * 4; return .299 * d[o] + .587 * d[o + 1] + .114 * d[o + 2]; };
+  const colP = new Array(W).fill(0), rowP = new Array(H).fill(0);
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+    colP[x] += Math.abs(lum(x + 1, y) - lum(x - 1, y)); rowP[y] += Math.abs(lum(x, y + 1) - lum(x, y - 1));
+  }
+  let px = findPitch(colP), py = findPitch(rowP);
+  if (!px && !py) return null;
+  if (!px || !py || Math.abs(px - py) > .12 * Math.max(px, py)) px = py = px && py ? Math.min(px, py) : px || py;
+  if (px < 5 || W / px > 64 || H / py > 64) return null;
+  const at = (x, y) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= W || y >= H) return null; const o = (y * W + x) * 4; return [d[o], d[o + 1], d[o + 2], d[o + 3]]; };
+  const ring = (cx, cy, r, n) => { const out = []; for (let k = 0; k < n; k++) { const v = at(cx + r * Math.cos(k * 6.2832 / n), cy + r * Math.sin(k * 6.2832 / n)); if (v) out.push(v); } return out; };
+  // position: the offset where the colour inside each bead's ring varies least
+  const r = .28 * Math.min(px, py); let bo = [0, 0], bs = Infinity;
+  for (let oy = 0; oy < py; oy += 1) for (let ox = 0; ox < px; ox += 1) {
+    let s = 0, n = 0;
+    for (let cy = oy; cy < H; cy += py) for (let cx = ox; cx < W; cx += px) {
+      const pts = ring(cx, cy, r, 8); if (pts.length < 8) continue;
+      for (let ch = 0; ch < 3; ch++) { let m = 0, q = 0; for (const p of pts) { m += p[ch]; q += p[ch] * p[ch]; } s += q / 8 - (m / 8) ** 2; }
+      n++;
+    }
+    if (n && s / n < bs) { bs = s / n; bo = [ox, oy]; }
+  }
+  const cols = Math.round((W - bo[0]) / px - .01), rows = Math.round((H - bo[1]) / py - .01);
+  const out = [];
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    const cx = bo[0] + i * px, cy = bo[1] + j * py, votes = new Map(); let bg = 0, fg = 0, rl = 0, sum = [0, 0, 0];
+    for (const p of ring(cx, cy, r, 16).concat(ring(cx, cy, r * .75, 8))) {
+      rl += .299 * p[0] + .587 * p[1] + .114 * p[2];
+      if (p[3] < 128 || (dropBg && isBg(p[0], p[1], p[2], p[3], tol))) { bg++; continue; }
+      const rgb = adjust(p[0], p[1], p[2]), h = nearest(rgb, allowed); votes.set(h, (votes.get(h) || 0) + 1); fg++;
+      sum = sum.map((v, k) => v + rgb[k]);
+    }
+    let v = -1, rc = null;
+    if (fg > bg) { v = [...votes].sort((a, b) => b[1] - a[1])[0][0]; rc = sum.map(x => x / fg); }
+    else if (bg) {
+      // a light bead on a light board still has a darker outline
+      const edge = ring(cx, cy, .44 * Math.min(px, py), 16), el = edge.reduce((a, p) => a + .299 * p[0] + .587 * p[1] + .114 * p[2], 0) / (edge.length || 1);
+      const ml = rl / (fg + bg);
+      if (edge.length && ml > 170 && el < ml - 45) { const p = ring(cx, cy, r, 16)[0]; rc = adjust(p[0], p[1], p[2]); v = nearest(rc, allowed); }
+    }
+    out.push([v, rc]);
+  }
+  // place the beads by zoom, alignment and offset; zoom 200 makes each bead 2x2, 50 keeps every other bead
+  grid.fill(-1); real.fill(null);
+  const z = $('zoom').value / 100;
+  const x0 = Math.round((GW - cols * z) * align[0] + $('ox').value / 100 * GW / 2), y0 = Math.round((GH - rows * z) * align[1] + $('oy').value / 100 * GH / 2);
+  for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+    const i = Math.floor((x + .5 - x0) / z), j = Math.floor((y + .5 - y0) / z);
+    if (i >= 0 && j >= 0 && i < cols && j < rows) [grid[y * GW + x], real[y * GW + x]] = out[j * cols + i];
+  }
+  return { cols, rows };
+}
+
+function convert() {
+  step = 0; setLayout();
+  document.querySelectorAll('#align button').forEach(b => b.setAttribute('aria-pressed', b.dataset.a.split(',').map(Number).join() === align.join()));
+  if (!img) { draw(); return; }
+  const tol = +$('bgTol').value, dropBg = $('dropBg').checked, allowed = allowedColors();
+  if (!allowed.length) { grid.fill(-1); draw(); return; }
+  const box = currentBox();
+  drawSrc(box);
+  $('gridHint').textContent = '';
+  if ($('mode').value === 'beads') {
+    const r = beadGrid(box, tol, dropBg, allowed);
+    if (r) {
+      $('gridHint').textContent = `Raster erkannt: ${r.cols} × ${r.rows} Perlen` + (r.cols > GW || r.rows > GH ? ` (größer als ${GW} × ${GH}: nur ein Teil passt, Ausschnitt ziehen oder ausrichten)` : '');
+      const need = `${r.cols > N ? 2 : 1}x${r.rows > N ? 2 : 1}`;
+      if ((r.cols > GW || r.rows > GH) && need !== $('layout').value && r.cols <= 2 * N && r.rows <= 2 * N) {
+        const b = document.createElement('button'); b.type = 'button'; b.style.marginLeft = '.5rem';
+        b.textContent = 'Passt auf ' + $('layout').querySelector(`option[value="${need}"]`).textContent;
+        b.onclick = () => { $('layout').value = need; update(); };
+        $('gridHint').append(b);
+      }
+      applyEdits(); draw(); return;
+    }
+    $('gridHint').textContent = 'Kein Perlenraster erkannt, nehme die häufigste Farbe pro Feld.';
+  }
+  // fit the box into the square, then apply zoom and offset
+  const SW = GW * K, SH = GH * K;
+  work.width = SW; work.height = SH;
+  const z = $('zoom').value / 100, scale = Math.min(SW / box.w, SH / box.h) * z;
+  const dw = box.w * scale, dh = box.h * scale;
+  const dx = (SW - dw) * align[0] + $('ox').value / 100 * SW / 2, dy = (SH - dh) * align[1] + $('oy').value / 100 * SH / 2;
+  wctx.clearRect(0, 0, SW, SH);
+  const mode = $('mode').value === 'beads' ? 'mode' : $('mode').value, means = [];
+  wctx.imageSmoothingEnabled = mode !== 'mode';
+  wctx.imageSmoothingQuality = 'high';
+  wctx.drawImage(img, box.x, box.y, box.w, box.h, dx, dy, dw, dh);
+  const d = wctx.getImageData(0, 0, SW, SH).data;
+  for (let cy = 0; cy < GH; cy++) for (let cx = 0; cx < GW; cx++) {
+    const votes = new Map(); let bg = 0, sr = 0, sg = 0, sb = 0, n = 0;
+    for (let y = cy * K; y < cy * K + K; y++) for (let x = cx * K; x < cx * K + K; x++) {
+      const o = (y * SW + x) * 4;
+      if (dropBg && isBg(d[o], d[o + 1], d[o + 2], d[o + 3], tol)) { bg++; continue; }
+      if (d[o + 3] < 128) { bg++; continue; }
+      const rgb = adjust(d[o], d[o + 1], d[o + 2]);
+      if (mode === 'mode') { const i = nearest(rgb, allowed); votes.set(i, (votes.get(i) || 0) + 1); }
+      sr += rgb[0]; sg += rgb[1]; sb += rgb[2]; n++;
+    }
+    const cell = cy * GW + cx, fg = K * K - bg;
+    real[cell] = fg <= bg ? null : [sr / n, sg / n, sb / n];
+    if (fg <= bg) { grid[cell] = -1; means[cell] = null; continue; } // mostly background or outside the picture: no bead
+    if (mode === 'mode') grid[cell] = [...votes].sort((a, b) => b[1] - a[1])[0][0];
+    else means[cell] = real[cell];
+  }
+  if (mode === 'mean') for (let i = 0; i < GW * GH; i++) { if (means[i]) grid[i] = nearest(means[i], allowed); }
+  if (mode === 'dither') {
+    // Floyd-Steinberg on the 24x24 average colours; background cells stay empty and take no error
+    for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+      const i = y * GW + x, m = means[i]; if (!m) continue;
+      const p = nearest(m, allowed), e = m.map((v, k) => v - LIST[p].rgb[k]); grid[i] = p;
+      for (const [ddx, ddy, w] of [[1, 0, 7], [-1, 1, 3], [0, 1, 5], [1, 1, 1]]) {
+        const nx = x + ddx, ny = y + ddy, j = ny * GW + nx;
+        if (nx >= 0 && nx < GW && ny < GH && means[j]) means[j] = means[j].map((v, k) => v + e[k] * w / 16);
+      }
+    }
+  }
+  applyEdits(); draw();
+}
+
+// ---- preview: beads on a peg board ----
+function draw() {
+  const cv = $('board'), W = cv.width, m = 34, cell = (W - m - 8) / Math.max(GW, GH);
+  cv.height = Math.round(m + GH * cell + 8);
+  const g = cv.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, cv.height);
+  g.fillStyle = '#333'; g.font = '14px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (let p = 0; p < GW; p += N) for (const k of GW > N ? [12, 24] : [1, 5, 10, 15, 20, 24]) g.fillText(k, m + (p + k - .5) * cell, m / 2);
+  g.textAlign = 'right';
+  for (let p = 0; p < GH; p += N) for (const k of GH > N ? [12, 24] : [1, 5, 10, 15, 20, 24]) g.fillText(k, m - 8, m + (p + k - .5) * cell);
+  g.textAlign = 'center';
+  g.strokeStyle = '#ddd'; g.lineWidth = 1;
+  for (let k = 0; k <= GW; k += 6) { g.beginPath(); g.moveTo(m + k * cell, m); g.lineTo(m + k * cell, m + GH * cell); g.stroke(); }
+  for (let k = 0; k <= GH; k += 6) { g.beginPath(); g.moveTo(m, m + k * cell); g.lineTo(m + GW * cell, m + k * cell); g.stroke(); }
+  const counts = new Map(), plateCounts = new Map(), cols = stepColors(), multi = GW * GH > N * N;
+  const [px0, py0] = plateXY();
+  for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+    const i = grid[y * GW + x], cx = m + (x + .5) * cell, cy = m + (y + .5) * cell;
+    const onPlate = Math.floor(x / N) === px0 && Math.floor(y / N) === py0;
+    g.beginPath();
+    if (i < 0) { g.arc(cx, cy, cell * .14, 0, 7); g.fillStyle = '#d4d4d4'; g.fill(); continue; }
+    counts.set(i, (counts.get(i) || 0) + 1);
+    if (onPlate) plateCounts.set(i, (plateCounts.get(i) || 0) + 1);
+    g.globalAlpha = onPlate && shown(i, cols) ? 1 : multi && !onPlate ? .3 : .15; // other plates and other colour steps are faded
+    g.arc(cx, cy, cell * .44, 0, 7); g.fillStyle = $('real').checked && real[y * GW + x] ? `rgb(${real[y * GW + x].map(Math.round)})` : LIST[i].hex; g.fill();
+    g.lineWidth = 1.6; g.strokeStyle = '#1b1b1b'; g.stroke();
+    g.beginPath(); g.arc(cx, cy, cell * .13, 0, 7); g.fillStyle = 'rgba(0,0,0,.25)'; g.fill(); // bead hole
+    g.globalAlpha = 1;
+  }
+  if (multi) { // frame the selected plate, thin lines between plates
+    g.strokeStyle = '#999'; g.lineWidth = 1.5;
+    if (GW > N) { g.beginPath(); g.moveTo(m + N * cell, m); g.lineTo(m + N * cell, m + GH * cell); g.stroke(); }
+    if (GH > N) { g.beginPath(); g.moveTo(m, m + N * cell); g.lineTo(m + GW * cell, m + N * cell); g.stroke(); }
+    g.strokeStyle = '#2a5bd7'; g.lineWidth = 3; g.strokeRect(m + px0 * N * cell, m + py0 * N * cell, N * cell, N * cell);
+  }
+  if (step) {
+    const i = cols[step - 1], nOf = cols.length;
+    $('stepHint').textContent = (multi ? `Platte ${plateNo + 1}, ` : '') + `Schritt ${step} von ${nOf}: ${label(LIST[i])} (${plateCounts.get(i)} Perlen)` + ($('stepMode').value === 'build' && step > 1 ? ' + vorherige Farben' : '')
+      + (LIST[i].dev === 0 && $('stepRest').value === 'off' ? ' · Achtung: Schwarz ist am Gerät „aus“, nimm „Rest schwach grau“' : '')
+      + (LIST[i].dev === 2 && $('stepRest').value === 'white' ? ' · Achtung: Weiß auf weißem Rest ist nicht zu sehen, nimm „Rest schwach grau“' : '');
+  } else if (cols.length) $('stepHint').textContent = 'Ganzes Bild. Mit ▶ leuchtet nur die erste Farbe (die häufigste), dann die nächste.';
+  const total = [...counts.values()].reduce((a, b) => a + b, 0);
+  const e = emptyColor();
+  $('emptyHint').textContent = total ? 'Leere Felder werden gesendet als: ' + (e < 0 ? 'aus' : PALETTE[e].name)
+    + (e < 0 && [...counts.keys()].some(i => LIST[i].dev === 0) ? ' (Achtung: sieht aus wie schwarze Perlen)' : '') : '';
+  $('legend').innerHTML = [...counts].sort((a, b) => b[1] - a[1])
+    .map(([i, c]) => `<span><i style="background:${LIST[i].hex}"></i>${label(LIST[i])} ${c}</span>`).join('')
+    + (total ? `<span><b>${total} Perlen</b></span>` : '<span class="hint">Noch kein Bild gewählt.</span>');
+}
+
+// On the device code 0000 is "LED off", so empty cells and black beads look the same.
+// Auto lights empty cells in a colour no bead uses: white, else grey, else off.
+function emptyColor() {
+  const v = $('emptyAs').value;
+  if (v === 'off') return -1;
+  if (v !== 'auto') return +v;
+  const used = new Set(grid.filter(i => i >= 0).map(i => LIST[i].dev));
+  return !used.has(2) ? 2 : !used.has(1) ? 1 : -1;
+}
+
+// ---- UI wiring ----
+const label = p => (p.nr ? p.nr + ' ' : '') + p.name;
+function renderPalette() {
+  LIST = $('hama').checked ? HAMA : PALETTE;
+  $('palHint').textContent = LIST === HAMA ? 'Hama-Perlen (Midi), die benutzt werden dürfen. Farbwerte sind angenähert.' : 'Farben des Pixelators, die benutzt werden dürfen:';
+  $('palette').innerHTML = LIST.map((p, i) => `<label${LIST === HAMA ? ` title="wird am Pixelator ${PALETTE[p.dev].name}"` : ''}><input type="checkbox" id="pc${i}" checked><i style="background:${p.hex}"></i>${label(p)}</label>`).join('');
+  renderEditPal();
+}
+renderPalette();
+$('palette').addEventListener('input', update);
+$('hama').addEventListener('input', () => { renderPalette(); update(); });
+const sliders = ['bgTol', 'zoom', 'ox', 'oy', 'bri', 'con', 'sat'];
+function showValues() { for (const id of sliders) $(id).nextElementSibling.value = $(id).value; }
+let pending = 0;
+function update() { showValues(); cancelAnimationFrame(pending); pending = requestAnimationFrame(convert); }
+document.querySelectorAll('input[type=range], select:not(#stepMode):not(#stepRest):not(#plate), #trim, #dropBg, #emptyAs, #real').forEach(e => e.addEventListener('input', update));
+$('bgTol').addEventListener('change', () => { if (img) trimBox = findTrim(img, +$('bgTol').value); update(); });
+// every setting back to how the page loaded, crop included
+const START = [...document.querySelectorAll('#layout, #mode, #trim, #dropBg, #emptyAs, #pixOnly, #hama, #real, input[type=range]')]
+  .map(e => [e, e.type === 'checkbox' ? e.checked : e.value]);
+$('reset').onclick = () => {
+  for (const [e, v] of START) e.type === 'checkbox' ? e.checked = v : e.value = v;
+  userBox = null; $('cropReset').disabled = true; align = [.5, .5]; renderPalette();
+  if (img) trimBox = findTrim(img, +$('bgTol').value); update();
+};
+document.querySelectorAll('#align button').forEach(b => b.onclick = () => { align = b.dataset.a.split(',').map(Number); update(); });
+$('palAll').onclick = () => { document.querySelectorAll('#palette input').forEach(e => e.checked = true); update(); };
+$('palNone').onclick = () => { document.querySelectorAll('#palette input').forEach(e => e.checked = false); update(); };
+function loadImage(src, fallback, credit) {
+  const im = new Image();
+  if (/^https?:/.test(src)) im.crossOrigin = 'anonymous'; // pixels of web images are only readable with CORS
+  im.onload = () => {
+    img = im; userBox = null; edits.clear(); undoStack.length = 0; $('cropReset').disabled = true; $('src').hidden = $('srcHint').hidden = false;
+    bgRGB = detectBackground(im); trimBox = findTrim(im, +$('bgTol').value); update();
+    $('credit').replaceChildren(...(credit || []));
+  };
+  im.onerror = () => { if (fallback) loadImage(fallback, null, credit); else $('credit').textContent = 'Bild konnte nicht geladen werden.'; };
+  im.src = src;
+}
+$('file').onchange = () => { const f = $('file').files[0]; if (f) loadImage(URL.createObjectURL(f)); };
+
+// ---- online search: Openverse API and its images allow cross-origin reads, so no server is needed ----
+let searchQ = '', searchPage = 1;
+async function search(page) {
+  searchPage = page;
+  const res = $('results');
+  if (page === 1) res.replaceChildren();
+  $('moreRow').hidden = true;
+  const note = document.createElement('p'); note.className = 'hint'; note.textContent = 'Suche …'; res.after(note);
+  try {
+    const r = await fetch('https://api.openverse.org/v1/images/?' + new URLSearchParams({ q: searchQ, page, page_size: 20 }));
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || r.status);
+    d.results = d.results.filter(it => /^https:/.test(it.url || ''));
+    for (const it of d.results) {
+      const b = document.createElement('button'), im = document.createElement('img');
+      b.type = 'button'; b.title = it.title || '';
+      im.loading = 'lazy'; im.alt = it.title || 'Bild'; im.src = it.thumbnail || it.url;
+      im.onerror = () => b.remove();
+      b.append(im);
+      b.onclick = () => {
+        const a = document.createElement('a');
+        a.href = it.foreign_landing_url || it.url; a.target = '_blank'; a.rel = 'noopener';
+        a.textContent = (it.title || 'Bild') + (it.creator ? ' von ' + it.creator : '');
+        const lic = ' · Lizenz CC ' + String(it.license || '').toUpperCase() + ' ' + (it.license_version || '');
+        loadImage(it.url, it.thumbnail, ['Quelle: ', a, lic]);
+        $('src').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      };
+      res.append(b);
+    }
+    note.textContent = d.results.length ? '' : (page === 1 ? 'Nichts gefunden. Anderes Wort probieren, auch auf Englisch.' : '');
+    $('moreRow').hidden = d.results.length < 20;
+  } catch (e) { note.textContent = 'Suche fehlgeschlagen: ' + e.message; }
+  if (!note.textContent) note.remove();
+}
+$('searchForm').onsubmit = e => {
+  e.preventDefault();
+  const q = $('q').value.trim(); if (!q) return;
+  searchQ = q + ($('pixOnly').checked ? ' pixel art' : '');
+  search(1);
+};
+$('more').onclick = () => search(searchPage + 1);
+showValues(); draw();
+
+// ---- Bluetooth ----
+function log(msg) {
+  const l = $('log'); l.textContent += msg + '\n'; l.scrollTop = l.scrollHeight; $('status').textContent = msg;
+  if (location.protocol === 'http:') fetch('/log', { method: 'POST', body: msg }).catch(() => {});
+}
+const hex = bytes => [...bytes].map(b => b.toString(16).padStart(2, '0')).join(' ');
+const parseHex = s => new Uint8Array(s.trim().split(/[\s,]+/).filter(Boolean).map(x => parseInt(x, 16)));
+$('status').textContent = !window.isSecureContext
+  ? 'Bluetooth gesperrt: Seite gilt nicht als sicher. Chrome-Flag „unsafely-treat-insecure-origin-as-secure“ mit ' + location.origin + ' setzen und Chrome neu starten.'
+  : !navigator.bluetooth ? 'Dieser Browser hat kein Web Bluetooth. Chrome verwenden.' : 'Bereit. Nicht verbunden.';
+
+function setConnected(on) {
+  document.querySelectorAll('.cmd, #sendRaw, #sendImg').forEach(b => b.disabled = !on);
+  $('disconnect').disabled = !on;
+  $('connect').disabled = $('connectSmart').disabled = on;
+}
+async function write(bytes) {
+  if (ch.properties.writeWithoutResponse && ch.writeValueWithoutResponse) await ch.writeValueWithoutResponse(bytes);
+  else await ch.writeValue(bytes);
+}
+async function connectWithRetry(tries = 4) {
+  for (let i = 1; ; i++) {
+    try { return await device.gatt.connect(); }
+    catch (e) { log('Verbindungsversuch ' + i + ' fehlgeschlagen: ' + e.message); if (i >= tries) throw e; await new Promise(r => setTimeout(r, 1000)); }
+  }
+}
+async function connect(opts) {
+  if (!navigator.bluetooth) { log('Fehler: Dieser Browser kann kein Web Bluetooth. Chrome verwenden.'); return; }
+  try {
+    device = await navigator.bluetooth.requestDevice({ ...opts, optionalServices: SERVICES });
+    log('Gewählt: ' + (device.name || '(ohne Namen)'));
+    device.addEventListener('gattserverdisconnected', () => { log('Verbindung getrennt.'); setConnected(false); });
+    const server = await connectWithRetry();
+    ch = null;
+    for (const s of await server.getPrimaryServices())
+      for (const c of await s.getCharacteristics()) if (!ch && CHAR_UUIDS.includes(c.uuid)) ch = c;
+    if (!ch) { log('Schnittstelle ffe6 nicht gefunden. Ist das wirklich der Pixelator?'); server.disconnect(); return; }
+    ch.addEventListener('characteristicvaluechanged', e => {
+      const b = new Uint8Array(e.target.value.buffer), txt = new TextDecoder().decode(b);
+      msgs.push(txt);
+      log('<- ' + hex(b) + '   "' + txt.replace(/[^\x20-\x7e]/g, '.') + '"');
+    });
+    await ch.startNotifications();
+    log('Verbunden mit ' + (device.name || 'Gerät') + '.');
+    setConnected(true);
+  } catch (e) { log('Fehler: ' + e.message); }
+}
+$('connect').onclick = () => connect({ acceptAllDevices: true });
+$('connectSmart').onclick = () => connect({ filters: ['smART', 'SMART', 'smart', 'Pixel', 'pixel'].map(namePrefix => ({ namePrefix })) });
+$('disconnect').onclick = () => device?.gatt.disconnect();
+$('clear').onclick = () => $('log').textContent = '';
+async function sendHex(s) {
+  try { const b = parseHex(s); log('-> ' + hex(b)); await write(b); }
+  catch (e) { log('Fehler: ' + e.message); }
+}
+document.querySelectorAll('.cmd').forEach(b => b.onclick = () => sendHex(b.dataset.hex));
+$('sendRaw').onclick = () => sendHex($('raw').value);
+
+function waitMsg(from, re, ms) {
+  return new Promise(res => { const t0 = Date.now(); (function poll() {
+    const m = msgs.slice(from).find(t => re.test(t));
+    if (m || Date.now() - t0 > ms) res(m || null); else setTimeout(poll, 10);
+  })(); });
+}
+
+// ---- plates: the picture spans GW x GH cells, sent one 24x24 plate at a time ----
+const PLATE_NAMES = { '2x1': ['links', 'rechts'], '1x2': ['oben', 'unten'], '2x2': ['oben links', 'oben rechts', 'unten links', 'unten rechts'] };
+function plateXY() { const n = GW / N; return [plateNo % n, Math.floor(plateNo / n)]; }
+function plateCells(arr = grid) {
+  const [px, py] = plateXY(), out = [];
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) out.push(arr[(py * N + y) * GW + px * N + x]);
+  return out;
+}
+function setLayout() {
+  const [bx, by] = $('layout').value.split('x').map(Number);
+  if (GW === bx * N && GH === by * N) return;
+  GW = bx * N; GH = by * N; plateNo = 0; grid = new Array(GW * GH).fill(-1); real = new Array(GW * GH).fill(null); edits.clear(); undoStack.length = 0;
+  $('sizeLabel').textContent = `(${GW} × ${GH}` + (bx * by > 1 ? `, ${bx * by} Platten; Platte antippen zum Auswählen)` : ')');
+  const names = PLATE_NAMES[$('layout').value];
+  $('plate').hidden = !names;
+  $('plate').innerHTML = (names || []).map((n, i) => `<option value="${i}">Platte ${i + 1} (${n})</option>`).join('');
+}
+$('plate').addEventListener('input', () => { plateNo = +$('plate').value; step = 0; draw(); });
+$('board').addEventListener('click', e => { // tap a plate in the preview to pick it
+  if (GW * GH === N * N || $('edit').checked) return;
+  const r = $('board').getBoundingClientRect(), cell = ($('board').width - 42) / Math.max(GW, GH), k = $('board').width / r.width;
+  const x = Math.floor(((e.clientX - r.left) * k - 34) / cell / N), y = Math.floor(((e.clientY - r.top) * k - 34) / cell / N);
+  if (x < 0 || y < 0 || x >= GW / N || y >= GH / N) return;
+  plateNo = y * (GW / N) + x; $('plate').value = plateNo; step = 0; draw();
+});
+// ---- edit mode: corrections painted on the preview, kept as an overlay so they survive recalculation ----
+// edits: cell -> rgb colour, or null for an empty cell; the palette index is recomputed from the colour
+let edits = new Map(), tool = 'pen', pen = [255, 0, 0];
+const undoStack = [];
+function applyEdits() {
+  const allowed = allowedColors();
+  for (const [k, rc] of edits) if (k < grid.length) { grid[k] = rc && allowed.length ? nearest(rc, allowed) : -1; real[k] = rc; }
+}
+function setPen(rgb) {
+  pen = rgb.map(Math.round);
+  $('penColor').value = '#' + pen.map(v => v.toString(16).padStart(2, '0')).join('');
+}
+function renderEditPal() {
+  $('editPal').innerHTML = LIST.map((p, i) => `<button type="button" data-i="${i}" title="${label(p)}" aria-label="${label(p)}" style="background:${p.hex}"></button>`).join('');
+}
+$('editPal').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { setPen(LIST[+b.dataset.i].rgb); setTool('pen'); } });
+$('penColor').addEventListener('input', () => { const h = $('penColor').value; pen = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); setTool('pen'); });
+function setTool(t) { tool = t; document.querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === t)); }
+document.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
+$('edit').addEventListener('input', () => {
+  const on = $('edit').checked;
+  $('editTools').hidden = $('editPal').hidden = !on; $('board').classList.toggle('editing', on);
+  if (on) renderEditPal();
+});
+$('undo').onclick = () => { if (undoStack.length) { edits = undoStack.pop(); update(); } };
+$('dropEdits').onclick = () => { if (edits.size) { undoStack.push(new Map(edits)); edits.clear(); update(); } };
+function cellAt(e) {
+  const cv = $('board'), r = cv.getBoundingClientRect(), k = cv.width / r.width, cell = (cv.width - 42) / Math.max(GW, GH);
+  const x = Math.floor(((e.clientX - r.left) * k - 34) / cell), y = Math.floor(((e.clientY - r.top) * k - 34) / cell);
+  return x >= 0 && y >= 0 && x < GW && y < GH ? y * GW + x : -1;
+}
+function paint(k) {
+  if (k < 0) return;
+  if (tool === 'pick') { if (grid[k] >= 0) { setPen(real[k] || LIST[grid[k]].rgb); setTool('pen'); } return; }
+  if (tool === 'fill') { // flood the connected area of the same bead colour (or the same empty area)
+    const from = grid[k], rc = pen.slice(), seen = new Set([k]), todo = [k];
+    while (todo.length) {
+      const c = todo.pop(), x = c % GW; edits.set(c, rc);
+      for (const n of [x > 0 ? c - 1 : -1, x < GW - 1 ? c + 1 : -1, c - GW, c + GW])
+        if (n >= 0 && n < grid.length && !seen.has(n) && grid[n] === from) { seen.add(n); todo.push(n); }
+    }
+  } else edits.set(k, tool === 'erase' ? null : pen.slice());
+  applyEdits(); draw();
+}
+{
+  let down = false, last = -1;
+  const cv = $('board');
+  cv.addEventListener('pointerdown', e => {
+    if (!$('edit').checked) return;
+    down = true; undoStack.push(new Map(edits)); if (undoStack.length > 50) undoStack.shift();
+    try { cv.setPointerCapture(e.pointerId); } catch {} last = cellAt(e); paint(last);
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!down || tool === 'fill' || tool === 'pick') return;
+    const k = cellAt(e); if (k !== last) { last = k; paint(k); }
+  });
+  const up = () => { down = false; };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+}
+// ---- saved designs: the finished bead picture (true colours per cell), in localStorage or as a JSON file ----
+const STORE = 'pixelator-designs';
+function designNow(name) {
+  const cells = grid.map((i, k) => i < 0 ? '' : (real[k] || LIST[i].rgb).map(v => Math.round(v).toString(16).padStart(2, '0')).join(''));
+  const c = document.createElement('canvas'); c.width = GW; c.height = GH; const g = c.getContext('2d');
+  cells.forEach((h, k) => { if (h) { g.fillStyle = '#' + h; g.fillRect(k % GW, k / GW | 0, 1, 1); } });
+  return { v: 1, name, date: new Date().toISOString(), layout: $('layout').value, w: GW, h: GH, cells, list: LIST === HAMA ? 'hama' : 'dev', idx: grid.slice(), thumb: c.toDataURL() };
+}
+function openDesign(d) {
+  if (!d || !Array.isArray(d.cells) || d.cells.length !== d.w * d.h || !$('layout').querySelector(`option[value="${d.layout}"]`)) { log('Gespeichertes Bild ist ungültig.'); return; }
+  img = null; edits.clear(); undoStack.length = 0;
+  $('src').hidden = $('srcHint').hidden = true; $('credit').textContent = 'Geöffnet: ' + d.name; $('gridHint').textContent = '';
+  $('layout').value = d.layout; setLayout();
+  const allowed = allowedColors(), sameList = d.list === (LIST === HAMA ? 'hama' : 'dev') && Array.isArray(d.idx) && d.idx.length === d.cells.length;
+  d.cells.forEach((h, k) => {
+    const rc = /^[0-9a-f]{6}$/i.test(h) ? [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)) : null;
+    real[k] = rc; grid[k] = !rc || !allowed.length ? -1 : sameList && LIST[d.idx[k]] ? d.idx[k] : nearest(rc, allowed);
+  });
+  step = 0; draw();
+  $('board').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+function loadDesigns() { try { return JSON.parse(localStorage.getItem(STORE)) || []; } catch { return []; } }
+function renderDesigns() {
+  const list = loadDesigns();
+  $('designs').replaceChildren(...list.map((d, i) => {
+    const f = document.createElement('figure'), im = document.createElement('img'), cap = document.createElement('figcaption'), row = document.createElement('div');
+    im.src = d.thumb; im.alt = d.name; cap.textContent = d.name; row.className = 'row';
+    const o = document.createElement('button'), x = document.createElement('button');
+    o.type = x.type = 'button'; o.textContent = 'Öffnen'; x.textContent = 'Löschen';
+    o.onclick = () => openDesign(d);
+    x.onclick = () => { if (confirm(`„${d.name}“ löschen?`)) { const l = loadDesigns(); l.splice(i, 1); localStorage.setItem(STORE, JSON.stringify(l)); renderDesigns(); } };
+    row.append(o, x); f.append(im, cap, row); return f;
+  }));
+  if (!list.length) $('designs').innerHTML = '<p class="hint">Noch nichts gespeichert.</p>';
+}
+$('saveDesign').onclick = () => {
+  if (!grid.some(i => i >= 0)) { log('Die Vorschau ist leer, nichts zu speichern.'); return; }
+  const name = (prompt('Wie soll das Bild heißen?', 'Bild ' + new Date().toLocaleString('de-DE')) || '').trim(); if (!name) return;
+  const list = loadDesigns(); list.unshift(designNow(name));
+  try { localStorage.setItem(STORE, JSON.stringify(list)); } catch { log('Speicher voll: bitte alte Bilder löschen oder als Datei speichern.'); return; }
+  renderDesigns();
+};
+$('exportDesign').onclick = () => {
+  if (!grid.some(i => i >= 0)) { log('Die Vorschau ist leer, nichts zu speichern.'); return; }
+  const name = (prompt('Wie soll die Datei heißen?', 'Pixelator-Bild ' + new Date().toLocaleDateString('de-DE')) || '').trim(); if (!name) return;
+  const d = designNow(name), a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(d)], { type: 'application/json' }));
+  a.download = name.replace(/[\\/:*?"<>|]+/g, '-') + '.json'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$('importDesign').onchange = async () => {
+  const f = $('importDesign').files[0]; if (!f) return;
+  try { const d = JSON.parse(await f.text()); d.name = d.name || f.name.replace(/\.json$/, ''); openDesign(d); }
+  catch { log('Datei ist kein gespeichertes Pixelator-Bild.'); }
+  $('importDesign').value = '';
+};
+renderDesigns();
+// ---- colour steps: 0 = whole picture, k = k-th colour, most used first ----
+
+function stepColors() { const c = new Map(); plateCells().forEach(i => i >= 0 && c.set(i, (c.get(i) || 0) + 1)); return [...c].sort((a, b) => b[1] - a[1]).map(x => x[0]); }
+function shown(i, cols) { if (!step) return true; const k = cols.indexOf(i); return $('stepMode').value === 'build' ? k < step : k === step - 1; }
+// device codes for the current frame; in a step, other beads and empty cells are grey (1) or off
+function frameCodes() {
+  const cols = stepColors(), e = emptyColor(), rest = { dim: 1, white: 2, off: -1 }[$('stepRest').value];
+  const rc = plateCells(real), useReal = $('real').checked;
+  return plateCells().map((i, k) => {
+    if (i >= 0 && useReal && rc[k] && shown(i, cols)) return rgb565(rc[k]);
+    const j = i < 0 ? (step ? rest : e) : shown(i, cols) ? LIST[i].dev : rest; return j < 0 ? 0 : PALETTE[j].code;
+  });
+}
+// Device codes of the 16 colours look like a ~2.0 power curve topping out at 28/56/28 (white = E71C).
+// shortcut: one curve fitted by eye to hand-tuned codes, measure on the device if colours look off
+function rgb565([r, g, b]) {
+  const f = (v, max) => Math.round(max * Math.pow(Math.max(0, Math.min(255, v)) / 255, 2));
+  return f(r, 28) << 11 | f(g, 56) << 5 | f(b, 28);
+}
+console.assert(rgb565([255, 255, 255]) === 0xE71C && rgb565([0, 0, 0]) === 0 && rgb565([255, 0, 0]) === 0xE000, 'rgb565 self-check');
+async function goStep(s) {
+  const n = stepColors().length; if (!n || busy) return;
+  step = (s % (n + 1) + n + 1) % (n + 1); draw();
+  if (device && device.gatt.connected) await sendCodes(frameCodes());
+}
+$('stepNext').onclick = () => goStep(step + 1);
+$('stepPrev').onclick = () => goStep(step - 1);
+$('stepAll').onclick = () => goStep(0);
+for (const id of ['stepMode', 'stepRest']) $(id).addEventListener('input', () => goStep(step));
+{ // self-check: step 1 lights only the most used colour
+  const g0 = grid.slice(); grid.fill(-1); grid[0] = 3; grid[1] = 3; grid[2] = 5; step = 1;
+  const c = frameCodes(); console.assert(c[0] === PALETTE[LIST[3].dev].code && c[2] === PALETTE[1].code && c[3] === PALETTE[1].code, 'step self-check');
+  step = 0; grid.splice(0, N * N, ...g0);
+}
+$('sendImg').onclick = () => { step = 0; draw(); sendCodes(frameCodes()); };
+async function sendCodes(codes) {
+  if (busy) return; busy = true;
+  const data = new Uint8Array(N * N * 2);
+  codes.forEach((c, k) => { data[k * 2] = c >> 8; data[k * 2 + 1] = c & 255; });
+  const packets = [];
+  for (let o = 0; o + PKT <= data.length; o += PKT) packets.push(data.slice(o, o + PKT));
+  $('sendImg').disabled = true; $('progress').value = 0;
+  try {
+    let mark = msgs.length;
+    await sendHex('01 00 00 00 ' + hex([PKT]) + ' 00 ' + hex([BATCH]) + ' 00');
+    if (!await waitMsg(mark, /OK_01/, 2000)) { log('Keine Antwort „OK_01“ auf den Start-Befehl, Abbruch.'); return; }
+    for (let i = 0; i < packets.length; i += BATCH) {
+      if (!device.gatt.connected) { log('Abbruch: Verbindung weg.'); return; }
+      mark = msgs.length;
+      for (const p of packets.slice(i, i + BATCH)) await write(p);
+      $('progress').value = Math.min(1, (i + BATCH) / packets.length);
+      const r = await waitMsg(mark, /OK|Done|Interrupted|^[ODI]/, 3000);
+      if (!r) { log('Keine Antwort vom Pixelator, Abbruch.'); return; }
+      if (/^I/.test(r)) { log('Pixelator meldet Abbruch: ' + r); return; }
+      if (/Done|^D/.test(r)) { log('Fertig: Bild ist auf dem Pixelator.'); return; }
+    }
+    log(await waitMsg(msgs.length - 1, /Done|^D/, 3000) ? 'Fertig: Bild ist auf dem Pixelator.' : 'Alle Pakete gesendet, aber kein „Done“ erhalten.');
+  } catch (e) { log('Fehler beim Senden: ' + e.message); }
+  finally { busy = false; $('sendImg').disabled = !(device && device.gatt.connected); }
+}
+// offline use once installed (only on https; the local test server has no service worker)
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
