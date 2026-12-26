@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pixelator</title>
 <meta name="theme-color" content="#2a5bd7">
 <link rel="manifest" href="manifest.webmanifest">
@@ -52,6 +52,27 @@
   details summary { cursor: pointer; font-weight: 600; }
   .hint { color: #5b6168; font-size: 14px; }
   :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  input[type=checkbox] { width: 1.2rem; height: 1.2rem; vertical-align: -.2rem; }
+  #palette label { min-height: 38px; padding: .2rem .7rem .2rem .4rem; }
+  details.fine { margin-top: .8rem; border-top: 1px solid var(--line); padding-top: .6rem; }
+  details.fine > summary { min-height: 44px; display: flex; align-items: center; }
+  details.info { display: inline; }
+  details.info > summary { display: inline-block; list-style: none; color: var(--accent); padding: 0 .4rem; font-weight: 600; }
+  details.info > summary::-webkit-details-marker { display: none; }
+  details.info[open] > p { margin: .3rem 0; }
+  body { padding-bottom: calc(8.5rem + env(safe-area-inset-bottom)); }
+  #bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: #fff; border-top: 1px solid var(--line); box-shadow: 0 -2px 12px rgba(0,0,0,.08); padding: .4rem .75rem calc(.5rem + env(safe-area-inset-bottom)); }
+  #bar > div { max-width: 760px; margin: 0 auto; }
+  #bar progress { display: block; height: 4px; margin-bottom: .3rem; }
+  #barInfo { display: flex; align-items: center; gap: .45rem; font-size: 14px; white-space: nowrap; min-height: 26px; }
+  #barText { overflow: hidden; text-overflow: ellipsis; }
+  #bar.step #barText { font-size: 16px; font-weight: 600; }
+  #dot { width: 10px; height: 10px; border-radius: 50%; background: #aab; flex: none; }
+  #dot.on { background: #2bb24c; }
+  #barSw { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #222; flex: none; }
+  #bar .row { flex-wrap: nowrap; margin-top: .3rem; }
+  #bar #sendImg { flex: 1; min-height: 52px; }
+  #bar #stepPrev, #bar #stepNext { width: 60px; min-height: 52px; padding: 0; font-size: 1.3rem; flex: none; }
 </style>
 </head>
 <body>
@@ -62,7 +83,7 @@
   <div class="row">
     <button id="connectSmart" class="main">Pixelator suchen</button>
     <button id="connect">Alle Geräte</button>
-    <button id="disconnect" disabled>Trennen</button>
+    <button id="disconnect" hidden>Trennen</button>
   </div>
   <div id="status">Nicht verbunden</div>
 </section>
@@ -76,11 +97,12 @@
   </form>
   <div id="results"></div>
   <div class="row" id="moreRow" hidden><button id="more">Mehr Ergebnisse</button></div>
-  <p class="hint">Suche über Openverse: frei lizenzierte Bilder. Die Quelle steht unter dem gewählten Bild.</p>
-  <div class="row">
-    <span class="hint">oder eigenes Bild:</span>
-    <input type="file" id="file" accept="image/*">
-    <button id="cropReset" disabled>Ausschnitt zurücksetzen</button>
+  <div class="row" style="margin-top:.6rem">
+    <button type="button" id="pickFile">🖼 Bild wählen</button>
+    <button type="button" id="pickCam">📷 Foto aufnehmen</button>
+    <input type="file" id="file" accept="image/*" hidden>
+    <input type="file" id="cam" accept="image/*" capture="environment" hidden>
+    <button id="cropReset" hidden>Ausschnitt zurücksetzen</button>
   </div>
   <p class="hint" id="credit"></p>
   <canvas id="src" width="600" height="10" hidden></canvas>
@@ -100,17 +122,17 @@
       <button type="button" data-a="0,.5" aria-label="links">←</button><button type="button" data-a=".5,.5" aria-label="Mitte">•</button><button type="button" data-a="1,.5" aria-label="rechts">→</button>
       <button type="button" data-a="0,1" aria-label="unten links">↙</button><button type="button" data-a=".5,1" aria-label="unten">↓</button><button type="button" data-a="1,1" aria-label="unten rechts">↘</button>
     </div>
-    <span class="hint">schiebt das Motiv bündig an den Rand. Ist es größer als die Fläche, zeigt es diesen Teil.</span>
   </div>
+  <label class="s" style="margin-top:.6rem">Modus
+    <select id="mode" style="grid-column: span 2">
+      <option value="beads">Perlen-Vorlage (Raster erkennen)</option>
+      <option value="mode">Pixel-Art (häufigste Farbe)</option>
+      <option value="mean">Foto (Mischfarbe)</option>
+      <option value="dither">Foto mit Rasterung</option>
+    </select>
+  </label>
+  <details class="fine"><summary>Feinjustierung: Zoom, Farben, Palette</summary>
   <div class="grid2">
-    <label class="s">Modus
-      <select id="mode" style="grid-column: span 2">
-        <option value="beads">Perlen-Vorlage (Raster erkennen)</option>
-        <option value="mode">Pixel-Art (häufigste Farbe)</option>
-        <option value="mean">Foto (Mischfarbe)</option>
-        <option value="dither">Foto mit Rasterung</option>
-      </select>
-    </label>
     <label class="s"><span><input type="checkbox" id="trim" checked> Rand weg</span><span class="hint">schneidet leeren Rand ab</span></label>
     <label class="s"><span><input type="checkbox" id="dropBg" checked> Hintergrund leer</span><span class="hint">Hintergrund bekommt keine Perle</span></label>
     <label class="s">Toleranz <input type="range" id="bgTol" min="0" max="60" value="18"><output></output></label>
@@ -122,12 +144,15 @@
     <label class="s">Sättigung <input type="range" id="sat" min="-100" max="100" value="0"><output></output></label>
   </div>
   <p class="hint" id="gridHint"></p>
-  <label style="display:block; margin-top:.6rem"><input type="checkbox" id="real" checked> Echte Farben senden <span class="hint">(jedes Feld in seiner Bildfarbe; aus = nur die 16 Farben der Original-App)</span></label>
-  <label style="display:block; margin-top:.4rem"><input type="checkbox" id="hama"> In Hama-Farben umwandeln <span class="hint">(Perlenliste zum Nachstecken; der Pixelator zeigt dann die nächste seiner 16 Farben)</span></label>
+  <div style="margin-top:.6rem"><label><input type="checkbox" id="real" checked> Echte Farben senden</label>
+    <details class="info"><summary aria-label="Erklärung">ⓘ</summary><p class="hint">Jedes Feld leuchtet in seiner Bildfarbe. Aus = nur die 16 Farben der Original-App.</p></details></div>
+  <div style="margin-top:.4rem"><label><input type="checkbox" id="hama"> In Hama-Farben umwandeln</label>
+    <details class="info"><summary aria-label="Erklärung">ⓘ</summary><p class="hint">Perlenliste zum Nachstecken mit Hama-Farben. Der Pixelator zeigt dann die nächste seiner 16 Farben.</p></details></div>
   <p class="hint" id="palHint"></p>
   <div class="row" style="gap:.4rem"><button id="palAll" type="button">alle</button><button id="palNone" type="button">keine</button></div>
   <div id="palette"></div>
   <div class="row" style="margin-top:.8rem"><button id="reset" type="button">Alle Einstellungen zurücksetzen</button></div>
+  </details>
 </section>
 
 <section>
@@ -158,20 +183,16 @@
     </select>
   </label>
   <p class="hint" id="emptyHint"></p>
-  <div class="row" style="margin-top:.8rem">
-    <select id="plate" hidden aria-label="Platte"></select>
-    <button id="sendImg" class="main" disabled>An Pixelator senden</button>
-  </div>
-  <progress id="progress" value="0" max="1"></progress>
+  <label class="s" style="margin-top:.6rem; grid-template-columns: 11em 1fr" id="plateRow" hidden>Platte senden
+    <select id="plate" aria-label="Platte"></select>
+  </label>
   <h3 style="margin:1rem 0 .3rem; font-size:16px">Farbe für Farbe</h3>
   <div class="row">
-    <button id="stepPrev" type="button" aria-label="vorherige Farbe">◀</button>
-    <button id="stepNext" type="button" aria-label="nächste Farbe">▶</button>
     <select id="stepMode"><option value="single">nur diese Farbe</option><option value="build">aufbauend</option></select>
     <select id="stepRest"><option value="dim">Rest schwach grau</option><option value="white">Rest weiß</option><option value="off">Rest aus</option></select>
     <button id="stepAll" type="button">Ganzes Bild</button>
   </div>
-  <p class="hint" id="stepHint">Mit ▶ leuchtet nur die erste Farbe (die häufigste), dann die nächste. Ist der Pixelator verbunden, wird jeder Schritt sofort gesendet.</p>
+  <p class="hint" id="stepHint">Mit ▶ unten leuchtet nur die erste Farbe (die häufigste), dann die nächste. Ist der Pixelator verbunden, wird jeder Schritt sofort gesendet.</p>
 </section>
 
 <section>
@@ -179,9 +200,10 @@
   <div class="row">
     <button id="saveDesign" type="button" class="main">Vorschau speichern</button>
     <button id="exportDesign" type="button">Als Datei speichern</button>
-    <label class="hint">Datei öffnen <input type="file" id="importDesign" accept=".json,application/json"></label>
+    <button type="button" id="pickDesign">Datei öffnen</button>
+    <input type="file" id="importDesign" accept=".json,application/json" hidden>
+    <details class="info"><summary aria-label="Erklärung">ⓘ</summary><p class="hint">Gespeichert wird das fertige Perlenbild mit deinen Korrekturen, im Browser dieses Geräts. Als Datei kannst du es sichern oder auf ein anderes Gerät bringen.</p></details>
   </div>
-  <p class="hint">Gespeichert wird das fertige Perlenbild mit deinen Korrekturen, im Browser dieses Geräts. Als Datei kannst du es sichern oder auf ein anderes Gerät bringen.</p>
   <div id="designs"></div>
 </section>
 
@@ -198,6 +220,16 @@
     <button id="clear" style="margin-top:.5rem">Log leeren</button>
   </details>
 </section>
+
+<div id="bar"><div>
+  <progress id="progress" value="0" max="1"></progress>
+  <div id="barInfo"><i id="dot"></i><i id="barSw" hidden></i><span id="barText">Nicht verbunden</span></div>
+  <div class="row">
+    <button id="stepPrev" type="button" aria-label="vorherige Farbe">◀</button>
+    <button id="sendImg" class="main">Verbinden</button>
+    <button id="stepNext" type="button" aria-label="nächste Farbe">▶</button>
+  </div>
+</div></div>
 
 <script>
 {
@@ -229,7 +261,7 @@ const HAMA = [
 ].map(([nr, name, hex]) => ({ nr, name, hex: hex.toLowerCase(), rgb: [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)) }));
 
 const $ = id => document.getElementById(id);
-let device, ch, img = null, grid = new Array(N * N).fill(-1), step = 0, busy = false, GW = N, GH = N, plateNo = 0, align = [.5, .5], real = new Array(N * N).fill(null); // real: true colour per cell // step: 0 = whole picture, k = k-th colour
+let device, ch, img = null, grid = new Array(N * N).fill(-1), step = 0, busy = false, GW = N, GH = N, plateNo = 0, align = [.5, .5], real = new Array(N * N).fill(null), stepInfo = null, wakeLock = null; // real: true colour per cell // step: 0 = whole picture, k = k-th colour
 const msgs = [];
 
 // ---- colour maths: nearest palette colour in CIE Lab ----
@@ -352,11 +384,11 @@ function drawSrc(box) {
     const x1 = Math.min(img.width, Math.max(start[0], x)), y1 = Math.min(img.height, Math.max(start[1], y));
     if (x1 - x0 < 4 || y1 - y0 < 4) return; // a tap, not a drag
     userBox = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
-    $('cropReset').disabled = false; update();
+    $('cropReset').hidden = false; update();
   });
   const end = () => { start = null; };
   cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
-  $('cropReset').onclick = () => { userBox = null; $('cropReset').disabled = true; update(); };
+  $('cropReset').onclick = () => { userBox = null; $('cropReset').hidden = true; update(); };
 }
 
 function allowedColors() { return LIST.map((_, i) => i).filter(i => $('pc' + i).checked); }
@@ -542,7 +574,9 @@ function draw() {
     $('stepHint').textContent = (multi ? `Platte ${plateNo + 1}, ` : '') + `Schritt ${step} von ${nOf}: ${label(LIST[i])} (${plateCounts.get(i)} Perlen)` + ($('stepMode').value === 'build' && step > 1 ? ' + vorherige Farben' : '')
       + (LIST[i].dev === 0 && $('stepRest').value === 'off' ? ' · Achtung: Schwarz ist am Gerät „aus“, nimm „Rest schwach grau“' : '')
       + (LIST[i].dev === 2 && $('stepRest').value === 'white' ? ' · Achtung: Weiß auf weißem Rest ist nicht zu sehen, nimm „Rest schwach grau“' : '');
-  } else if (cols.length) $('stepHint').textContent = 'Ganzes Bild. Mit ▶ leuchtet nur die erste Farbe (die häufigste), dann die nächste.';
+  } else if (cols.length) $('stepHint').textContent = 'Ganzes Bild. Mit ▶ unten leuchtet nur die erste Farbe (die häufigste), dann die nächste.';
+  const si = cols[step - 1];
+  stepInfo = step && si !== undefined ? { hex: LIST[si].hex, text: `Farbe ${step} von ${cols.length}: ${label(LIST[si])} · ${plateCounts.get(si)} Perlen` } : null;
   const total = [...counts.values()].reduce((a, b) => a + b, 0);
   const e = emptyColor();
   $('emptyHint').textContent = total ? 'Leere Felder werden gesendet als: ' + (e < 0 ? 'aus' : PALETTE[e].name)
@@ -550,7 +584,30 @@ function draw() {
   $('legend').innerHTML = [...counts].sort((a, b) => b[1] - a[1])
     .map(([i, c]) => `<span><i style="background:${LIST[i].hex}"></i>${label(LIST[i])} ${c}</span>`).join('')
     + (total ? `<span><b>${total} Perlen</b></span>` : '<span class="hint">Noch kein Bild gewählt.</span>');
+  syncBar();
 }
+
+// Bottom bar: connection dot, status or current colour step, one main button (connect, then send).
+function syncBar() {
+  const on = !!(device && device.gatt.connected);
+  $('sendImg').textContent = busy ? 'Sendet …' : on ? 'An Pixelator senden' : 'Verbinden';
+  $('sendImg').disabled = busy;
+  $('dot').classList.toggle('on', on);
+  $('bar').classList.toggle('step', !!stepInfo);
+  $('barSw').hidden = !stepInfo;
+  if (stepInfo) $('barSw').style.background = stepInfo.hex;
+  $('barText').textContent = stepInfo ? stepInfo.text : $('status').textContent;
+  keepAwake(!!stepInfo);
+}
+// While beading colour by colour, keep the screen on.
+async function keepAwake(on) {
+  if (!('wakeLock' in navigator)) return;
+  if (on && !wakeLock && document.visibilityState === 'visible') {
+    wakeLock = 'pending';
+    try { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.onrelease = () => wakeLock = null; } catch { wakeLock = null; }
+  } else if (!on && wakeLock && wakeLock !== 'pending') wakeLock.release();
+}
+document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && keepAwake(!!stepInfo));
 
 // On the device code 0000 is "LED off", so empty cells and black beads look the same.
 // Auto lights empty cells in a colour no bead uses: white, else grey, else off.
@@ -584,7 +641,7 @@ const START = [...document.querySelectorAll('#layout, #mode, #trim, #dropBg, #em
   .map(e => [e, e.type === 'checkbox' ? e.checked : e.value]);
 $('reset').onclick = () => {
   for (const [e, v] of START) e.type === 'checkbox' ? e.checked = v : e.value = v;
-  userBox = null; $('cropReset').disabled = true; align = [.5, .5]; renderPalette();
+  userBox = null; $('cropReset').hidden = true; align = [.5, .5]; renderPalette();
   if (img) trimBox = findTrim(img, +$('bgTol').value); update();
 };
 document.querySelectorAll('#align button').forEach(b => b.onclick = () => { align = b.dataset.a.split(',').map(Number); update(); });
@@ -594,14 +651,16 @@ function loadImage(src, fallback, credit) {
   const im = new Image();
   if (/^https?:/.test(src)) im.crossOrigin = 'anonymous'; // pixels of web images are only readable with CORS
   im.onload = () => {
-    img = im; userBox = null; edits.clear(); undoStack.length = 0; $('cropReset').disabled = true; $('src').hidden = $('srcHint').hidden = false;
+    img = im; userBox = null; edits.clear(); undoStack.length = 0; $('cropReset').hidden = true; $('src').hidden = $('srcHint').hidden = false;
     bgRGB = detectBackground(im); trimBox = findTrim(im, +$('bgTol').value); update();
     $('credit').replaceChildren(...(credit || []));
   };
   im.onerror = () => { if (fallback) loadImage(fallback, null, credit); else $('credit').textContent = 'Bild konnte nicht geladen werden.'; };
   im.src = src;
 }
-$('file').onchange = () => { const f = $('file').files[0]; if (f) loadImage(URL.createObjectURL(f)); };
+for (const id of ['file', 'cam']) $(id).onchange = () => { const f = $(id).files[0]; if (f) loadImage(URL.createObjectURL(f)); $(id).value = ''; };
+$('pickFile').onclick = () => $('file').click();
+$('pickCam').onclick = () => $('cam').click();
 
 // ---- online search: Openverse API and its images allow cross-origin reads, so no server is needed ----
 let searchQ = '', searchPage = 1;
@@ -648,7 +707,7 @@ showValues(); draw();
 
 // ---- Bluetooth ----
 function log(msg) {
-  const l = $('log'); l.textContent += msg + '\n'; l.scrollTop = l.scrollHeight; $('status').textContent = msg;
+  const l = $('log'); l.textContent += msg + '\n'; l.scrollTop = l.scrollHeight; $('status').textContent = msg; syncBar();
   if (location.protocol === 'http:') fetch('/log', { method: 'POST', body: msg }).catch(() => {});
 }
 const hex = bytes => [...bytes].map(b => b.toString(16).padStart(2, '0')).join(' ');
@@ -656,11 +715,13 @@ const parseHex = s => new Uint8Array(s.trim().split(/[\s,]+/).filter(Boolean).ma
 $('status').textContent = !window.isSecureContext
   ? 'Bluetooth gesperrt: Seite gilt nicht als sicher. Chrome-Flag „unsafely-treat-insecure-origin-as-secure“ mit ' + location.origin + ' setzen und Chrome neu starten.'
   : !navigator.bluetooth ? 'Dieser Browser hat kein Web Bluetooth. Chrome verwenden.' : 'Bereit. Nicht verbunden.';
+syncBar();
 
 function setConnected(on) {
-  document.querySelectorAll('.cmd, #sendRaw, #sendImg').forEach(b => b.disabled = !on);
-  $('disconnect').disabled = !on;
-  $('connect').disabled = $('connectSmart').disabled = on;
+  document.querySelectorAll('.cmd, #sendRaw').forEach(b => b.disabled = !on);
+  $('disconnect').hidden = !on;
+  $('connect').hidden = $('connectSmart').hidden = on;
+  syncBar();
 }
 async function write(bytes) {
   if (ch.properties.writeWithoutResponse && ch.writeValueWithoutResponse) await ch.writeValueWithoutResponse(bytes);
@@ -725,7 +786,7 @@ function setLayout() {
   GW = bx * N; GH = by * N; plateNo = 0; grid = new Array(GW * GH).fill(-1); real = new Array(GW * GH).fill(null); edits.clear(); undoStack.length = 0;
   $('sizeLabel').textContent = `(${GW} × ${GH}` + (bx * by > 1 ? `, ${bx * by} Platten; Platte antippen zum Auswählen)` : ')');
   const names = PLATE_NAMES[$('layout').value];
-  $('plate').hidden = !names;
+  $('plateRow').hidden = !names;
   $('plate').innerHTML = (names || []).map((n, i) => `<option value="${i}">Platte ${i + 1} (${n})</option>`).join('');
 }
 $('plate').addEventListener('input', () => { plateNo = +$('plate').value; step = 0; draw(); });
@@ -845,6 +906,7 @@ $('exportDesign').onclick = () => {
   a.download = name.replace(/[\\/:*?"<>|]+/g, '-') + '.json'; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
+$('pickDesign').onclick = () => $('importDesign').click();
 $('importDesign').onchange = async () => {
   const f = $('importDesign').files[0]; if (!f) return;
   try { const d = JSON.parse(await f.text()); d.name = d.name || f.name.replace(/\.json$/, ''); openDesign(d); }
@@ -886,14 +948,18 @@ for (const id of ['stepMode', 'stepRest']) $(id).addEventListener('input', () =>
   const c = frameCodes(); console.assert(c[0] === PALETTE[LIST[3].dev].code && c[2] === PALETTE[1].code && c[3] === PALETTE[1].code, 'step self-check');
   step = 0; grid.splice(0, N * N, ...g0);
 }
-$('sendImg').onclick = () => { step = 0; draw(); sendCodes(frameCodes()); };
+$('sendImg').onclick = () => {
+  if (!(device && device.gatt.connected)) return $('connectSmart').click();
+  step = 0; draw(); sendCodes(frameCodes());
+};
+const done = () => { log('Fertig: Bild ist auf dem Pixelator.'); navigator.vibrate?.(80); };
 async function sendCodes(codes) {
   if (busy) return; busy = true;
   const data = new Uint8Array(N * N * 2);
   codes.forEach((c, k) => { data[k * 2] = c >> 8; data[k * 2 + 1] = c & 255; });
   const packets = [];
   for (let o = 0; o + PKT <= data.length; o += PKT) packets.push(data.slice(o, o + PKT));
-  $('sendImg').disabled = true; $('progress').value = 0;
+  syncBar(); $('progress').value = 0;
   try {
     let mark = msgs.length;
     await sendHex('01 00 00 00 ' + hex([PKT]) + ' 00 ' + hex([BATCH]) + ' 00');
@@ -906,11 +972,11 @@ async function sendCodes(codes) {
       const r = await waitMsg(mark, /OK|Done|Interrupted|^[ODI]/, 3000);
       if (!r) { log('Keine Antwort vom Pixelator, Abbruch.'); return; }
       if (/^I/.test(r)) { log('Pixelator meldet Abbruch: ' + r); return; }
-      if (/Done|^D/.test(r)) { log('Fertig: Bild ist auf dem Pixelator.'); return; }
+      if (/Done|^D/.test(r)) { done(); return; }
     }
-    log(await waitMsg(msgs.length - 1, /Done|^D/, 3000) ? 'Fertig: Bild ist auf dem Pixelator.' : 'Alle Pakete gesendet, aber kein „Done“ erhalten.');
+    if (await waitMsg(msgs.length - 1, /Done|^D/, 3000)) done(); else log('Alle Pakete gesendet, aber kein „Done“ erhalten.');
   } catch (e) { log('Fehler beim Senden: ' + e.message); }
-  finally { busy = false; $('sendImg').disabled = !(device && device.gatt.connected); }
+  finally { busy = false; syncBar(); }
 }
 // offline use once installed (only on https; the local test server has no service worker)
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
