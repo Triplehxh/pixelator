@@ -4,82 +4,165 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pixelator</title>
-<meta name="theme-color" content="#2a5bd7">
+<meta name="description" content="Bilder in Perlenmotive umwandeln und an den smART Pixelator 2.0 senden.">
+<meta name="theme-color" content="#f2f2f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- shortcut: font from Google Fonts, offline the system font takes over; self-host the woff2 if that matters -->
+<link href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-  :root { color-scheme: light; --line: #d5d8dc; --accent: #2a5bd7; }
+  /* Palette "white-signal-red" and type "Chivo" dealt by tasteskill: neutral ground so the bead colours carry the colour, one red accent. */
+  :root {
+    color-scheme: light dark;
+    --bg: #f2f2f2; --card: #ffffff; --ink: #0a0a0a; --muted: #5c5c5c; --line: #e3e3e3; --tonal: #ececec; --tonal-hover: #e2e2e2;
+    --accent: #d92b21; --accent-hover: #bf241b; --accent-ink: #fff; --ok: #1f9d4c; --ring: #1b1b1b;
+    --r: 16px; --r-s: 10px; --bar-h: 168px;
+    --font: Chivo, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0b0b0c; --card: #18181a; --ink: #f3f3f3; --muted: #a6a6a6; --line: #2b2b2e; --tonal: #26262a; --tonal-hover: #313136;
+      --accent: #e0362c; --accent-hover: #f0473d; --ok: #39c46a; --ring: #000; }
+  }
   * { box-sizing: border-box; min-width: 0; }
   [hidden] { display: none !important; }
-  #align button { padding: .3rem 0; }
-  [data-tool][aria-pressed=true] { background: #2a5bd7; color: #fff; border-color: #2a5bd7; }
-  #designs { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: .5rem; margin-top: .5rem; }
-  #designs figure { margin: 0; border: 1px solid var(--line); border-radius: 8px; padding: .4rem; text-align: center; font-size: 13px; }
-  #designs img { width: 100%; image-rendering: pixelated; background: #222; border-radius: 4px; display: block; }
-  #designs .row { justify-content: center; gap: .3rem; margin-top: .3rem; }
-  #editPal { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .4rem; }
-  #editPal button { width: 2rem; height: 2rem; border-radius: 50%; padding: 0; border: 2px solid #222; }
-  #board.editing { touch-action: none; cursor: crosshair; }
-  #align button[aria-pressed=true] { background: #2a5bd7; color: #fff; border-color: #2a5bd7; }
-  body { font: 16px/1.5 system-ui, sans-serif; max-width: 760px; margin: 0 auto; padding: 1rem; color: #15171a; background: #f6f7f8; }
-  h1 { font-size: 1.6rem; margin: .2rem 0 1rem; }
-  section { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 1rem; margin-bottom: 1rem; }
-  h2 { font-size: 1.1rem; margin: 0 0 .6rem; }
-  button { font: inherit; min-height: 44px; padding: .5rem 1rem; border-radius: 8px; border: 1px solid #b9bec5; background: #fff; cursor: pointer; }
-  button.main { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
-  button:disabled { opacity: .45; cursor: default; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; font: 16px/1.5 var(--font); color: var(--ink); background: var(--bg); -webkit-tap-highlight-color: transparent;
+    padding-bottom: calc(var(--bar-h) + env(safe-area-inset-bottom)); }
+  main { max-width: 720px; margin: 0 auto; padding: .75rem .75rem 1rem; }
+
+  /* app bar */
+  .appbar { position: sticky; top: 0; z-index: 9; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    padding-top: env(safe-area-inset-top); border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+  .appbar .in { max-width: 720px; margin: 0 auto; padding: .55rem .9rem; display: flex; align-items: center; gap: .6rem; }
+  .logo { display: grid; grid-template-columns: repeat(2, 9px); gap: 3px; flex: none; }
+  .logo i { width: 9px; height: 9px; border-radius: 50%; }
+  h1 { font-size: 1.25rem; font-weight: 600; letter-spacing: -.02em; margin: 0; flex: 1; }
+  #chip { min-height: 36px; padding: .25rem .8rem .25rem .6rem; border-radius: 999px; font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: .45rem; }
+  #dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: none; transition: background .2s; }
+  #dot.on { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 25%, transparent); }
+
+  /* cards */
+  section { background: var(--card); border-radius: var(--r); padding: 1.1rem 1rem; margin-bottom: .75rem; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+  @media (prefers-color-scheme: dark) { section { box-shadow: none; border: 1px solid var(--line); } }
+  h2 { font-size: 1.05rem; font-weight: 600; letter-spacing: -.01em; margin: 0 0 .75rem; display: flex; align-items: baseline; gap: .5rem; }
+  h2 small { font-weight: 400; color: var(--muted); font-size: .9rem; }
+  h3 { font-size: .95rem; font-weight: 600; margin: 1rem 0 .4rem; }
+  .hint { color: var(--muted); font-size: 14px; }
+  p.hint { margin: .5rem 0 0; }
+  .panel { animation: in .18s ease-out; }
+  @keyframes in { from { opacity: 0; transform: translateY(4px); } }
+
+  /* controls: one button system, tonal by default, red for the one main action */
+  button { font: inherit; font-weight: 500; color: var(--ink); min-height: 44px; padding: .55rem 1rem; border-radius: var(--r-s); border: 0; background: var(--tonal); cursor: pointer;
+    transition: background .15s, transform .1s, color .15s; touch-action: manipulation; }
+  button:hover { background: var(--tonal-hover); }
+  button:active { transform: scale(.97); }
+  button.main { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  button.main:hover { background: var(--accent-hover); }
+  button:disabled { opacity: .45; cursor: default; transform: none; }
+  button.ghost { background: transparent; }
+  button.ghost:hover { background: var(--tonal); }
   .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
-  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .4rem 1rem; margin-top: .8rem; }
-  label.s { display: grid; grid-template-columns: 7.5em 1fr 3em; align-items: center; gap: .4rem; font-size: 15px; }
-  label.s output { text-align: right; font-variant-numeric: tabular-nums; }
+  .row.fill > button { flex: 1 1 0; }
+  input, select { font: inherit; font-size: 16px; color: var(--ink); }
+  select, input[type=text], input[type=search] { min-height: 44px; padding: .45rem .7rem; border-radius: var(--r-s); border: 1px solid var(--line); background: var(--card); }
+  input[type=search] { flex: 1 1 200px; }
+  input[type=checkbox], input[type=range] { accent-color: var(--accent); }
+  input[type=checkbox] { width: 1.25rem; height: 1.25rem; vertical-align: -.25rem; margin: 0 .35rem 0 0; }
   input[type=range] { width: 100%; }
-  select, input[type=text] { font: inherit; font-size: 16px; padding: .35rem; border-radius: 6px; border: 1px solid #b9bec5; }
-  #status { font-weight: 600; margin-top: .5rem; }
-  #results { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: .4rem; margin-top: .6rem; }
-  #results button { padding: 0; aspect-ratio: 1; overflow: hidden; background: #eee; border-radius: 8px; }
-  #results img { width: 100%; height: 100%; object-fit: cover; display: block; image-rendering: pixelated; }
-  #src { width: 100%; max-width: 560px; display: block; margin: .6rem auto 0; touch-action: none; cursor: crosshair; border-radius: 6px; }
-  #board { width: 100%; max-width: 560px; display: block; margin: .5rem auto; background: #fff; }
-  #legend { display: flex; flex-wrap: wrap; gap: .3rem .9rem; font-size: 15px; margin-top: .4rem; }
-  #legend span { display: inline-flex; align-items: center; gap: .35rem; }
-  #legend i { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid #222; display: inline-block; }
-  #palette { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .4rem; }
-  #palette label { display: inline-flex; align-items: center; gap: .25rem; font-size: 14px; border: 1px solid var(--line); border-radius: 20px; padding: .15rem .5rem .15rem .25rem; }
-  #palette i { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #222; display: inline-block; }
-  progress { width: 100%; height: 10px; }
-  #log { background: #111; color: #9f9; font: 12px/1.4 monospace; height: 220px; overflow: auto; padding: .5rem; white-space: pre-wrap; border-radius: 6px; }
-  details summary { cursor: pointer; font-weight: 600; }
-  .hint { color: #5b6168; font-size: 14px; }
+  input[type=color] { width: 44px; height: 36px; border: 0; padding: 0; background: none; vertical-align: middle; }
+  label.chk { display: inline-flex; align-items: center; min-height: 44px; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .3rem 1.2rem; margin-top: .6rem; }
+  label.s { display: grid; grid-template-columns: 7.5em 1fr 3em; align-items: center; gap: .5rem; font-size: 15px; min-height: 44px; }
+  label.s.wide { grid-template-columns: 7.5em 1fr; }
+  label.s output { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
   :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-  input[type=checkbox] { width: 1.2rem; height: 1.2rem; vertical-align: -.2rem; }
-  #palette label { min-height: 38px; padding: .2rem .7rem .2rem .4rem; }
-  details.fine { margin-top: .8rem; border-top: 1px solid var(--line); padding-top: .6rem; }
-  details.fine > summary { min-height: 44px; display: flex; align-items: center; }
+  details > summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; gap: .4rem; list-style: none; }
+  details > summary::-webkit-details-marker { display: none; }
+  details:not(.info) > summary::after { content: ""; width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); margin-left: auto; transition: transform .2s; }
+  details[open]:not(.info) > summary::after { transform: rotate(-135deg); }
+  details.fine { margin-top: .6rem; border-top: 1px solid var(--line); padding-top: .2rem; }
   details.info { display: inline; }
-  details.info > summary { display: inline-block; list-style: none; color: var(--accent); padding: 0 .4rem; font-weight: 600; }
-  details.info > summary::-webkit-details-marker { display: none; }
+  details.info > summary { display: inline-flex; min-height: 0; color: var(--accent); padding: 0 .3rem; }
   details.info[open] > p { margin: .3rem 0; }
-  body { padding-bottom: calc(8.5rem + env(safe-area-inset-bottom)); }
-  #bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: #fff; border-top: 1px solid var(--line); box-shadow: 0 -2px 12px rgba(0,0,0,.08); padding: .4rem .75rem calc(.5rem + env(safe-area-inset-bottom)); }
-  #bar > div { max-width: 760px; margin: 0 auto; }
-  #bar progress { display: block; height: 4px; margin-bottom: .3rem; }
-  #barInfo { display: flex; align-items: center; gap: .45rem; font-size: 14px; white-space: nowrap; min-height: 26px; }
+
+  /* image pick */
+  #results { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: .4rem; margin-top: .6rem; }
+  #results button { padding: 0; aspect-ratio: 1; overflow: hidden; background: var(--tonal); border-radius: var(--r-s); }
+  #results img { width: 100%; height: 100%; object-fit: cover; display: block; image-rendering: pixelated; }
+  #src { width: 100%; max-width: 560px; display: block; margin: .6rem auto 0; touch-action: none; cursor: crosshair; border-radius: var(--r-s); }
+  #align { display: grid; grid-template-columns: repeat(3, 44px); gap: 4px; }
+  #align button { padding: 0; }
+  #align button[aria-pressed=true], [data-tool][aria-pressed=true] { background: var(--ink); color: var(--card); }
+
+  /* palette */
+  #palette { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .5rem; }
+  #palette label { display: inline-flex; align-items: center; gap: .3rem; font-size: 14px; border: 1px solid var(--line); border-radius: 999px; min-height: 40px; padding: .2rem .75rem .2rem .45rem; }
+  #palette label input { margin: 0; }
+  #palette i, #legend i { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--ring); display: inline-block; flex: none; }
+
+  /* preview */
+  #boardWrap { overflow: auto; border-radius: 14px; background: #fff; margin: .6rem 0; max-height: 72vh; overscroll-behavior: contain; }
+  #board { width: calc(100% * var(--bz, 1)); display: block; background: #fff; }
+  #board.editing { touch-action: none; cursor: crosshair; }
+  #legend { display: flex; flex-wrap: wrap; gap: .35rem 1rem; font-size: 15px; }
+  #legend span { display: inline-flex; align-items: center; gap: .35rem; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; margin-top: .5rem; }
+  .seg { display: inline-flex; background: var(--tonal); border-radius: var(--r-s); padding: 3px; gap: 2px; }
+  .seg button { background: transparent; min-height: 40px; padding: .4rem .7rem; }
+  #editPal { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .5rem; }
+  #editPal button { width: 2.25rem; height: 2.25rem; min-height: 0; border-radius: 50%; padding: 0; border: 2px solid var(--ring); }
+
+  /* saved */
+  #designs { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .6rem; margin-top: .8rem; }
+  #designs figure { margin: 0; border-radius: 14px; background: var(--tonal); padding: .5rem; text-align: center; font-size: 14px; font-weight: 500; }
+  #designs img { width: 100%; image-rendering: pixelated; background: #1b1b1b; border-radius: 10px; display: block; aspect-ratio: 1; object-fit: contain; }
+  #designs figcaption { margin: .35rem 0 .1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #designs .row { gap: .3rem; flex-wrap: nowrap; }
+  #designs .row button { flex: 1; padding: .4rem; background: var(--card); font-size: 14px; }
+  #status { font-weight: 500; margin-top: .6rem; font-size: 15px; }
+  #log { background: #0b0b0c; color: #8fe39a; font: 12px/1.4 ui-monospace, monospace; height: 220px; overflow: auto; padding: .6rem; white-space: pre-wrap; border-radius: var(--r-s); }
+
+  /* bottom: action row + tabs */
+  #bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: color-mix(in srgb, var(--card) 92%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    border-top: 1px solid var(--line); padding: .45rem .75rem env(safe-area-inset-bottom); }
+  #bar > div { max-width: 720px; margin: 0 auto; }
+  #progress { display: block; width: 100%; height: 3px; margin: 0 0 .35rem; appearance: none; border: 0; background: var(--tonal); border-radius: 2px; overflow: hidden; }
+  #progress::-webkit-progress-bar { background: var(--tonal); }
+  #progress::-webkit-progress-value { background: var(--accent); transition: width .2s; }
+  #progress::-moz-progress-bar { background: var(--accent); }
+  #barInfo { display: flex; align-items: center; gap: .5rem; font-size: 14px; color: var(--muted); white-space: nowrap; min-height: 24px; }
   #barText { overflow: hidden; text-overflow: ellipsis; }
-  #bar.step #barText { font-size: 16px; font-weight: 600; }
-  #dot { width: 10px; height: 10px; border-radius: 50%; background: #aab; flex: none; }
-  #dot.on { background: #2bb24c; }
-  #barSw { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #222; flex: none; }
-  #bar .row { flex-wrap: nowrap; margin-top: .3rem; }
-  #bar #sendImg { flex: 1; min-height: 52px; }
-  #bar #stepPrev, #bar #stepNext { width: 60px; min-height: 52px; padding: 0; font-size: 1.3rem; flex: none; }
+  #bar.step #barText { color: var(--ink); font-size: 16px; font-weight: 600; }
+  #barSw { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--ring); flex: none; }
+  #bar .actions { display: flex; gap: .5rem; margin-top: .35rem; }
+  #sendImg { flex: 1; min-height: 52px; border-radius: 14px; font-size: 17px; }
+  #stepPrev, #stepNext { width: 60px; min-height: 52px; padding: 0; border-radius: 14px; flex: none; display: grid; place-items: center; }
+  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: .3rem; }
+  .tabs button { background: none; display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: 12px; font-weight: 500; color: var(--muted); padding: .3rem 0 .4rem; min-height: 52px; border-radius: 12px; }
+  .tabs button svg { width: 24px; height: 24px; }
+  .tabs button[aria-selected=true] { color: var(--accent); }
+  .tabs button[aria-selected=true] svg { stroke-width: 2.2; }
+  svg.ic { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
-<h1>Pixelator</h1>
+<header class="appbar"><div class="in">
+  <span class="logo" aria-hidden="true"><i style="background:#d92b21"></i><i style="background:#f5b700"></i><i style="background:#2f6fdf"></i><i style="background:#2bb24c"></i></span>
+  <h1>Pixelator</h1>
+  <button id="chip" type="button" class="ghost"><i id="dot"></i><span id="chipText">Getrennt</span></button>
+</div></header>
 
+<main>
+<div class="panel" id="tab-bild" role="tabpanel" aria-label="Bild">
 <section>
-  <h2>1. Verbinden</h2>
+  <h2>Verbinden</h2>
   <div class="row">
     <button id="connectSmart" class="main">Pixelator suchen</button>
     <button id="connect">Alle Geräte</button>
@@ -89,25 +172,32 @@
 </section>
 
 <section>
-  <h2>2. Bild in Perlen umwandeln</h2>
+  <h2>Bild</h2>
   <form class="row" id="searchForm">
-    <input type="search" id="q" placeholder="Bild online suchen, z. B. Katze" style="flex:1 1 200px; font-size:16px; padding:.45rem; border-radius:6px; border:1px solid #b9bec5">
-    <label><input type="checkbox" id="pixOnly" checked> nur Pixel-Art</label>
+    <input type="search" id="q" placeholder="Online suchen, z. B. Katze" aria-label="Bild online suchen">
     <button class="main">Suchen</button>
+    <label class="chk"><input type="checkbox" id="pixOnly" checked> nur Pixel-Art</label>
   </form>
   <div id="results"></div>
   <div class="row" id="moreRow" hidden><button id="more">Mehr Ergebnisse</button></div>
-  <div class="row" style="margin-top:.6rem">
-    <button type="button" id="pickFile">🖼 Bild wählen</button>
-    <button type="button" id="pickCam">📷 Foto aufnehmen</button>
+  <div class="row fill" style="margin-top:.6rem">
+    <button type="button" id="pickFile"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" style="vertical-align:-4px;margin-right:.35rem"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>Bild wählen</button>
+    <button type="button" id="pickCam"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" style="vertical-align:-4px;margin-right:.35rem"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Kamera</button>
     <input type="file" id="file" accept="image/*" hidden>
     <input type="file" id="cam" accept="image/*" capture="environment" hidden>
-    <button id="cropReset" hidden>Ausschnitt zurücksetzen</button>
   </div>
   <p class="hint" id="credit"></p>
   <canvas id="src" width="600" height="10" hidden></canvas>
-  <p class="hint" id="srcHint" hidden>Ausschnitt mit Finger oder Maus über das Bild ziehen. Nur der helle Bereich wird zu Perlen.</p>
-  <label class="s" style="margin-top:.6rem; grid-template-columns: 7.5em 1fr">Platten
+  <p class="hint" id="srcHint" hidden>Ausschnitt mit dem Finger über das Bild ziehen. Nur der helle Bereich wird zu Perlen.</p>
+  <div class="row" style="margin-top:.5rem">
+    <button id="cropReset" hidden>Ausschnitt zurücksetzen</button>
+    <button id="toPreview" type="button" hidden>Zur Vorschau →</button>
+  </div>
+</section>
+
+<section>
+  <h2>Platzierung</h2>
+  <label class="s wide">Platten
     <select id="layout">
       <option value="1x1">1 Platte (24 × 24)</option>
       <option value="2x1">2 nebeneinander (48 × 24)</option>
@@ -115,26 +205,26 @@
       <option value="2x2">4 Platten, 2 × 2 (48 × 48)</option>
     </select>
   </label>
-  <div class="row" style="margin-top:.4rem; align-items:center">
-    <span class="hint" style="width:7.5em">Ausrichten</span>
-    <div id="align" role="group" aria-label="Bild ausrichten" style="display:grid; grid-template-columns:repeat(3, 2.6rem); gap:.25rem">
+  <div class="row" style="margin-top:.5rem; gap:.5rem; align-items:center">
+    <span style="width:7.5em; font-size:15px">Ausrichten</span>
+    <div id="align" role="group" aria-label="Bild ausrichten">
       <button type="button" data-a="0,0" aria-label="oben links">↖</button><button type="button" data-a=".5,0" aria-label="oben">↑</button><button type="button" data-a="1,0" aria-label="oben rechts">↗</button>
       <button type="button" data-a="0,.5" aria-label="links">←</button><button type="button" data-a=".5,.5" aria-label="Mitte">•</button><button type="button" data-a="1,.5" aria-label="rechts">→</button>
       <button type="button" data-a="0,1" aria-label="unten links">↙</button><button type="button" data-a=".5,1" aria-label="unten">↓</button><button type="button" data-a="1,1" aria-label="unten rechts">↘</button>
     </div>
   </div>
-  <label class="s" style="margin-top:.6rem">Modus
-    <select id="mode" style="grid-column: span 2">
+  <label class="s wide" style="margin-top:.5rem">Modus
+    <select id="mode">
       <option value="beads">Perlen-Vorlage (Raster erkennen)</option>
       <option value="mode">Pixel-Art (häufigste Farbe)</option>
       <option value="mean">Foto (Mischfarbe)</option>
       <option value="dither">Foto mit Rasterung</option>
     </select>
   </label>
-  <details class="fine"><summary>Feinjustierung: Zoom, Farben, Palette</summary>
+  <details class="fine"><summary>Feinjustierung</summary>
   <div class="grid2">
-    <label class="s"><span><input type="checkbox" id="trim" checked> Rand weg</span><span class="hint">schneidet leeren Rand ab</span></label>
-    <label class="s"><span><input type="checkbox" id="dropBg" checked> Hintergrund leer</span><span class="hint">Hintergrund bekommt keine Perle</span></label>
+    <label class="chk"><input type="checkbox" id="trim" checked> Leeren Rand abschneiden</label>
+    <label class="chk"><input type="checkbox" id="dropBg" checked> Hintergrund ohne Perlen</label>
     <label class="s">Toleranz <input type="range" id="bgTol" min="0" max="60" value="18"><output></output></label>
     <label class="s">Zoom <input type="range" id="zoom" min="50" max="400" value="100"><output></output></label>
     <label class="s">Links/Rechts <input type="range" id="ox" min="-100" max="100" value="0"><output></output></label>
@@ -144,65 +234,79 @@
     <label class="s">Sättigung <input type="range" id="sat" min="-100" max="100" value="0"><output></output></label>
   </div>
   <p class="hint" id="gridHint"></p>
-  <div style="margin-top:.6rem"><label><input type="checkbox" id="real" checked> Echte Farben senden</label>
+  <div style="margin-top:.4rem"><label class="chk"><input type="checkbox" id="real" checked> Echte Farben senden</label>
     <details class="info"><summary aria-label="Erklärung">ⓘ</summary><p class="hint">Jedes Feld leuchtet in seiner Bildfarbe. Aus = nur die 16 Farben der Original-App.</p></details></div>
-  <div style="margin-top:.4rem"><label><input type="checkbox" id="hama"> In Hama-Farben umwandeln</label>
+  <div><label class="chk"><input type="checkbox" id="hama"> In Hama-Farben umwandeln</label>
     <details class="info"><summary aria-label="Erklärung">ⓘ</summary><p class="hint">Perlenliste zum Nachstecken mit Hama-Farben. Der Pixelator zeigt dann die nächste seiner 16 Farben.</p></details></div>
-  <p class="hint" id="palHint"></p>
-  <div class="row" style="gap:.4rem"><button id="palAll" type="button">alle</button><button id="palNone" type="button">keine</button></div>
+  <h3>Erlaubte Farben</h3>
+  <p class="hint" id="palHint" style="margin:0 0 .4rem"></p>
+  <div class="row" style="gap:.4rem"><button id="palAll" type="button">Alle</button><button id="palNone" type="button">Keine</button></div>
   <div id="palette"></div>
-  <div class="row" style="margin-top:.8rem"><button id="reset" type="button">Alle Einstellungen zurücksetzen</button></div>
+  <div class="row" style="margin-top:1rem"><button id="reset" type="button">Alle Einstellungen zurücksetzen</button></div>
   </details>
 </section>
+</div>
 
+<div class="panel" id="tab-vorschau" role="tabpanel" aria-label="Vorschau" hidden>
 <section>
-  <h2>3. Vorschau <span id="sizeLabel">(24 × 24)</span></h2>
-  <div class="row" style="margin-top:.4rem">
-    <label><input type="checkbox" id="edit"> Bearbeiten</label>
-    <span id="editTools" hidden style="display:contents">
-      <span role="radiogroup" aria-label="Werkzeug" class="row" style="gap:.25rem; margin:0">
+  <h2>Vorschau <small id="sizeLabel">(24 × 24)</small></h2>
+  <label class="chk"><input type="checkbox" id="edit"> Bearbeiten</label>
+  <div id="editTools" hidden>
+    <div class="toolbar">
+      <span class="seg" role="radiogroup" aria-label="Werkzeug">
         <button type="button" data-tool="pen" aria-pressed="true">✏️ Stift</button>
         <button type="button" data-tool="pick" aria-pressed="false">💧 Pipette</button>
         <button type="button" data-tool="fill" aria-pressed="false">🪣 Füllen</button>
         <button type="button" data-tool="erase" aria-pressed="false">⌫ Radierer</button>
       </span>
-      <label title="eigene Farbe">Farbe <input type="color" id="penColor" value="#ff0000"></label>
+    </div>
+    <div class="toolbar">
+      <label title="eigene Farbe" class="chk">Farbe&nbsp;<input type="color" id="penColor" value="#ff0000"></label>
       <button type="button" id="undo">↶ Rückgängig</button>
-      <button type="button" id="dropEdits">Änderungen verwerfen</button>
-    </span>
+      <button type="button" id="zoomOut" aria-label="verkleinern">−</button>
+      <button type="button" id="zoomIn" aria-label="vergrößern">＋</button>
+      <button type="button" id="dropEdits" class="ghost">Verwerfen</button>
+    </div>
+    <p class="hint" style="margin:.3rem 0 0">Mit zwei Fingern zoomen und verschieben.</p>
   </div>
   <div id="editPal" hidden></div>
-  <canvas id="board" width="600" height="600"></canvas>
+  <div id="boardWrap"><canvas id="board" width="600" height="600"></canvas></div>
   <div id="legend"></div>
-  <label class="s" style="margin-top:.6rem; grid-template-columns: 11em 1fr">Leere Felder leuchten
+</section>
+
+<section>
+  <h2>Senden</h2>
+  <label class="s wide" style="grid-template-columns: 9.5em 1fr">Leere Felder
     <select id="emptyAs">
-      <option value="auto">automatisch (Farbe, die im Bild nicht vorkommt)</option>
+      <option value="auto">automatisch</option>
       <option value="off">aus (wie Schwarz)</option>
       <option value="2">Weiß</option>
       <option value="1">Grau</option>
     </select>
   </label>
   <p class="hint" id="emptyHint"></p>
-  <label class="s" style="margin-top:.6rem; grid-template-columns: 11em 1fr" id="plateRow" hidden>Platte senden
+  <label class="s wide" style="grid-template-columns: 9.5em 1fr; margin-top:.4rem" id="plateRow" hidden>Platte
     <select id="plate" aria-label="Platte"></select>
   </label>
-  <h3 style="margin:1rem 0 .3rem; font-size:16px">Farbe für Farbe</h3>
+  <h3>Farbe für Farbe</h3>
   <div class="row">
-    <select id="stepMode"><option value="single">nur diese Farbe</option><option value="build">aufbauend</option></select>
-    <select id="stepRest"><option value="dim">Rest schwach grau</option><option value="white">Rest weiß</option><option value="off">Rest aus</option></select>
+    <select id="stepMode" aria-label="Schrittart"><option value="single">nur diese Farbe</option><option value="build">aufbauend</option></select>
+    <select id="stepRest" aria-label="Rest"><option value="dim">Rest schwach grau</option><option value="white">Rest weiß</option><option value="off">Rest aus</option></select>
     <button id="stepAll" type="button">Ganzes Bild</button>
   </div>
   <p class="hint" id="stepHint">Mit ▶ unten leuchtet nur die erste Farbe (die häufigste), dann die nächste. Ist der Pixelator verbunden, wird jeder Schritt sofort gesendet.</p>
 </section>
+</div>
 
+<div class="panel" id="tab-gespeichert" role="tabpanel" aria-label="Gespeichert" hidden>
 <section>
-  <h2>4. Gespeicherte Bilder</h2>
+  <h2>Gespeicherte Bilder
+    <details class="info"><summary aria-label="Erklärung">ⓘ</summary><p class="hint" style="font-weight:400">Gespeichert wird das fertige Perlenbild mit deinen Korrekturen, im Browser dieses Geräts. Als Datei kannst du es sichern oder auf ein anderes Gerät bringen.</p></details></h2>
   <div class="row">
     <button id="saveDesign" type="button" class="main">Vorschau speichern</button>
-    <button id="exportDesign" type="button">Als Datei speichern</button>
+    <button id="exportDesign" type="button">Als Datei</button>
     <button type="button" id="pickDesign">Datei öffnen</button>
     <input type="file" id="importDesign" accept=".json,application/json" hidden>
-    <details class="info"><summary aria-label="Erklärung">ⓘ</summary><p class="hint">Gespeichert wird das fertige Perlenbild mit deinen Korrekturen, im Browser dieses Geräts. Als Datei kannst du es sichern oder auf ein anderes Gerät bringen.</p></details>
   </div>
   <div id="designs"></div>
 </section>
@@ -213,22 +317,29 @@
     <div class="row" style="margin:.6rem 0">
       <button class="cmd" data-hex="09 00 00 00 00 00 00 00" disabled>System-Version</button>
       <button class="cmd" data-hex="08 00 00 00 00 00 00 00" disabled>SD-Id</button>
-      <input type="text" id="raw" value="09 00 00 00 00 00 00 00" style="flex:1 1 220px; font-family:monospace">
+      <input type="text" id="raw" value="09 00 00 00 00 00 00 00" aria-label="Befehl in Hex" style="flex:1 1 220px; font-family:ui-monospace,monospace">
       <button id="sendRaw" disabled>Senden</button>
     </div>
     <div id="log"></div>
     <button id="clear" style="margin-top:.5rem">Log leeren</button>
   </details>
 </section>
+</div>
+</main>
 
 <div id="bar"><div>
   <progress id="progress" value="0" max="1"></progress>
-  <div id="barInfo"><i id="dot"></i><i id="barSw" hidden></i><span id="barText">Nicht verbunden</span></div>
-  <div class="row">
-    <button id="stepPrev" type="button" aria-label="vorherige Farbe">◀</button>
+  <div id="barInfo"><i id="barSw" hidden></i><span id="barText">Nicht verbunden</span></div>
+  <div class="actions">
+    <button id="stepPrev" type="button" aria-label="vorherige Farbe"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
     <button id="sendImg" class="main">Verbinden</button>
-    <button id="stepNext" type="button" aria-label="nächste Farbe">▶</button>
+    <button id="stepNext" type="button" aria-label="nächste Farbe"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
   </div>
+  <nav class="tabs" role="tablist" aria-label="Bereiche">
+    <button type="button" role="tab" data-tab="bild" aria-selected="true"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>Bild</button>
+    <button type="button" role="tab" data-tab="vorschau" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="7" r="2.3"/><circle cx="12" cy="7" r="2.3"/><circle cx="17" cy="7" r="2.3"/><circle cx="7" cy="12" r="2.3"/><circle cx="12" cy="12" r="2.3"/><circle cx="17" cy="12" r="2.3"/><circle cx="7" cy="17" r="2.3"/><circle cx="12" cy="17" r="2.3"/><circle cx="17" cy="17" r="2.3"/></svg>Vorschau</button>
+    <button type="button" role="tab" data-tab="gespeichert" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>Gespeichert</button>
+  </nav>
 </div></div>
 
 <script>
@@ -261,7 +372,7 @@ const HAMA = [
 ].map(([nr, name, hex]) => ({ nr, name, hex: hex.toLowerCase(), rgb: [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)) }));
 
 const $ = id => document.getElementById(id);
-let device, ch, img = null, grid = new Array(N * N).fill(-1), step = 0, busy = false, GW = N, GH = N, plateNo = 0, align = [.5, .5], real = new Array(N * N).fill(null), stepInfo = null, wakeLock = null; // real: true colour per cell // step: 0 = whole picture, k = k-th colour
+let device, ch, img = null, grid = new Array(N * N).fill(-1), step = 0, busy = false, GW = N, GH = N, plateNo = 0, align = [.5, .5], real = new Array(N * N).fill(null), stepInfo = null, wakeLock = null, reconnecting = false, manualOff = false; // real: true colour per cell // step: 0 = whole picture, k = k-th colour
 const msgs = [];
 
 // ---- colour maths: nearest palette colour in CIE Lab ----
@@ -593,6 +704,7 @@ function syncBar() {
   $('sendImg').textContent = busy ? 'Sendet …' : on ? 'An Pixelator senden' : 'Verbinden';
   $('sendImg').disabled = busy;
   $('dot').classList.toggle('on', on);
+  $('chipText').textContent = on ? 'Verbunden' : reconnecting ? 'Verbinde …' : 'Getrennt';
   $('bar').classList.toggle('step', !!stepInfo);
   $('barSw').hidden = !stepInfo;
   if (stepInfo) $('barSw').style.background = stepInfo.hex;
@@ -608,6 +720,15 @@ async function keepAwake(on) {
   } else if (!on && wakeLock && wakeLock !== 'pending') wakeLock.release();
 }
 document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && keepAwake(!!stepInfo));
+// Tabs: Bild · Vorschau · Gespeichert
+function showTab(t) {
+  document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
+  document.querySelectorAll('.panel').forEach(p => p.hidden = p.id !== 'tab-' + t);
+  scrollTo(0, 0);
+}
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+$('toPreview').onclick = () => showTab('vorschau');
+$('chip').onclick = () => device && device.gatt.connected ? showTab('bild') : $('connectSmart').click();
 
 // On the device code 0000 is "LED off", so empty cells and black beads look the same.
 // Auto lights empty cells in a colour no bead uses: white, else grey, else off.
@@ -651,7 +772,7 @@ function loadImage(src, fallback, credit) {
   const im = new Image();
   if (/^https?:/.test(src)) im.crossOrigin = 'anonymous'; // pixels of web images are only readable with CORS
   im.onload = () => {
-    img = im; userBox = null; edits.clear(); undoStack.length = 0; $('cropReset').hidden = true; $('src').hidden = $('srcHint').hidden = false;
+    img = im; userBox = null; edits.clear(); undoStack.length = 0; $('cropReset').hidden = true; $('src').hidden = $('srcHint').hidden = $('toPreview').hidden = false;
     bgRGB = detectBackground(im); trimBox = findTrim(im, +$('bgTol').value); update();
     $('credit').replaceChildren(...(credit || []));
   };
@@ -738,25 +859,44 @@ async function connect(opts) {
   try {
     device = await navigator.bluetooth.requestDevice({ ...opts, optionalServices: SERVICES });
     log('Gewählt: ' + (device.name || '(ohne Namen)'));
-    device.addEventListener('gattserverdisconnected', () => { log('Verbindung getrennt.'); setConnected(false); });
-    const server = await connectWithRetry();
-    ch = null;
-    for (const s of await server.getPrimaryServices())
-      for (const c of await s.getCharacteristics()) if (!ch && CHAR_UUIDS.includes(c.uuid)) ch = c;
-    if (!ch) { log('Schnittstelle ffe6 nicht gefunden. Ist das wirklich der Pixelator?'); server.disconnect(); return; }
-    ch.addEventListener('characteristicvaluechanged', e => {
-      const b = new Uint8Array(e.target.value.buffer), txt = new TextDecoder().decode(b);
-      msgs.push(txt);
-      log('<- ' + hex(b) + '   "' + txt.replace(/[^\x20-\x7e]/g, '.') + '"');
-    });
-    await ch.startNotifications();
-    log('Verbunden mit ' + (device.name || 'Gerät') + '.');
-    setConnected(true);
+    device.addEventListener('gattserverdisconnected', onLost);
+    await attach();
   } catch (e) { log('Fehler: ' + e.message); }
+}
+// GATT connection + characteristic + notifications for the chosen device; also used to reconnect.
+async function attach() {
+  manualOff = false;
+  const server = await connectWithRetry();
+  ch = null;
+  for (const s of await server.getPrimaryServices())
+    for (const c of await s.getCharacteristics()) if (!ch && CHAR_UUIDS.includes(c.uuid)) ch = c;
+  if (!ch) { log('Schnittstelle ffe6 nicht gefunden. Ist das wirklich der Pixelator?'); server.disconnect(); return; }
+  ch.addEventListener('characteristicvaluechanged', e => {
+    const b = new Uint8Array(e.target.value.buffer), txt = new TextDecoder().decode(b);
+    msgs.push(txt);
+    log('<- ' + hex(b) + '   "' + txt.replace(/[^\x20-\x7e]/g, '.') + '"');
+  });
+  await ch.startNotifications();
+  log('Verbunden mit ' + (device.name || 'Gerät') + '.');
+  setConnected(true);
+}
+// Lost without "Trennen": try again for about half a minute (the Pixelator may just have restarted).
+async function onLost() {
+  setConnected(false);
+  if (manualOff || reconnecting) { log('Verbindung getrennt.'); return; }
+  reconnecting = true; log('Verbindung verloren, verbinde neu …');
+  for (let i = 0; i < 5 && !manualOff; i++) {
+    await new Promise(r => setTimeout(r, 2000 + i * 2000));
+    if (manualOff) break;
+    try { await attach(); break; } catch (e) { log('Neu verbinden fehlgeschlagen (' + (i + 1) + '/5).'); }
+  }
+  reconnecting = false;
+  if (!(device && device.gatt.connected)) log('Nicht verbunden. Unten auf „Verbinden“ tippen.');
+  syncBar();
 }
 $('connect').onclick = () => connect({ acceptAllDevices: true });
 $('connectSmart').onclick = () => connect({ filters: ['smART', 'SMART', 'smart', 'Pixel', 'pixel'].map(namePrefix => ({ namePrefix })) });
-$('disconnect').onclick = () => device?.gatt.disconnect();
+$('disconnect').onclick = () => { manualOff = true; device?.gatt.disconnect(); };
 $('clear').onclick = () => $('log').textContent = '';
 async function sendHex(s) {
   try { const b = parseHex(s); log('-> ' + hex(b)); await write(b); }
@@ -819,8 +959,19 @@ document.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => setTool(
 $('edit').addEventListener('input', () => {
   const on = $('edit').checked;
   $('editTools').hidden = $('editPal').hidden = !on; $('board').classList.toggle('editing', on);
-  if (on) renderEditPal();
+  if (on) renderEditPal(); else setZoom(1);
 });
+// Zoom of the preview while editing: buttons or two fingers (pinch to zoom, move to pan).
+let bz = 1;
+function setZoom(z, mx, my) {
+  const w = $('boardWrap'), z0 = bz; bz = Math.min(4, Math.max(1, z));
+  const r = w.getBoundingClientRect(); mx ??= r.width / 2; my ??= r.height / 2;
+  const sx = w.scrollLeft + mx, sy = w.scrollTop + my;
+  $('board').style.setProperty('--bz', bz);
+  w.scrollLeft = sx * bz / z0 - mx; w.scrollTop = sy * bz / z0 - my;
+}
+$('zoomIn').onclick = () => setZoom(bz * 1.5);
+$('zoomOut').onclick = () => setZoom(bz / 1.5);
 $('undo').onclick = () => { if (undoStack.length) { edits = undoStack.pop(); update(); } };
 $('dropEdits').onclick = () => { if (edits.size) { undoStack.push(new Map(edits)); edits.clear(); update(); } };
 function cellAt(e) {
@@ -842,18 +993,35 @@ function paint(k) {
   applyEdits(); draw();
 }
 {
-  let down = false, last = -1;
-  const cv = $('board');
+  let down = false, last = -1, pinch = null;
+  const cv = $('board'), pts = new Map();
+  const two = () => { const [a, b] = [...pts.values()], r = $('boardWrap').getBoundingClientRect();
+    return { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2 - r.left, my: (a.y + b.y) / 2 - r.top }; };
   cv.addEventListener('pointerdown', e => {
     if (!$('edit').checked) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try { cv.setPointerCapture(e.pointerId); } catch {}
+    if (pts.size === 2) { // second finger: undo the stroke the first finger began, then pinch
+      if (down) { edits = undoStack.pop(); update(); down = false; }
+      const t = two(); pinch = { ...t, z: bz, sl: $('boardWrap').scrollLeft, st: $('boardWrap').scrollTop };
+      return;
+    }
+    if (pts.size > 2) return;
     down = true; undoStack.push(new Map(edits)); if (undoStack.length > 50) undoStack.shift();
-    try { cv.setPointerCapture(e.pointerId); } catch {} last = cellAt(e); paint(last);
+    last = cellAt(e); paint(last);
   });
   cv.addEventListener('pointermove', e => {
+    if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && pts.size === 2) {
+      const t = two(), w = $('boardWrap'), z = Math.min(4, Math.max(1, pinch.z * t.d / pinch.d));
+      bz = z; cv.style.setProperty('--bz', z);
+      w.scrollLeft = (pinch.sl + pinch.mx) * z / pinch.z - t.mx; w.scrollTop = (pinch.st + pinch.my) * z / pinch.z - t.my;
+      return;
+    }
     if (!down || tool === 'fill' || tool === 'pick') return;
     const k = cellAt(e); if (k !== last) { last = k; paint(k); }
   });
-  const up = () => { down = false; };
+  const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; down = false; };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 }
 // ---- saved designs: the finished bead picture (true colours per cell), in localStorage or as a JSON file ----
@@ -874,8 +1042,8 @@ function openDesign(d) {
     const rc = /^[0-9a-f]{6}$/i.test(h) ? [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)) : null;
     real[k] = rc; grid[k] = !rc || !allowed.length ? -1 : sameList && LIST[d.idx[k]] ? d.idx[k] : nearest(rc, allowed);
   });
-  step = 0; draw();
-  $('board').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  $('toPreview').hidden = true;
+  step = 0; draw(); showTab('vorschau');
 }
 function loadDesigns() { try { return JSON.parse(localStorage.getItem(STORE)) || []; } catch { return []; } }
 function renderDesigns() {
