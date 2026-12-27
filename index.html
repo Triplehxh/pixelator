@@ -144,6 +144,11 @@
   #barInfo { display: flex; align-items: center; gap: .5rem; font-size: 14px; color: var(--muted); white-space: nowrap; min-height: 24px; }
   #barText { overflow: hidden; text-overflow: ellipsis; }
   #bar.step #barText { color: var(--ink); font-size: 16px; font-weight: 600; }
+  #barDone { margin-left: auto; min-height: 36px; min-width: 44px; padding: 0 .6rem; border-radius: 999px; font-size: 15px; flex: none; }
+  #barDone[aria-pressed=true] { background: var(--ok); color: #fff; border-color: var(--ok); }
+  #legend button { all: unset; display: inline-flex; align-items: center; gap: .35rem; cursor: pointer; min-height: 32px; border-radius: 6px; }
+  #legend button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #legend button.done { opacity: .45; text-decoration: line-through; }
   #barSw { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--ring); flex: none; }
   #bar .actions { display: flex; gap: .5rem; margin-top: .35rem; }
   #sendImg { flex: 1; min-height: 52px; border-radius: 14px; font-size: 17px; }
@@ -336,6 +341,7 @@
     <button id="saveDesign" type="button" class="main">Vorschau speichern</button>
     <button id="exportDesign" type="button">Als Datei</button>
     <button type="button" id="pickDesign">Datei öffnen</button>
+    <button type="button" id="shareLink">Link teilen</button>
     <input type="file" id="importDesign" accept=".json,application/json" hidden>
   </div>
   <div id="designs"></div>
@@ -368,7 +374,7 @@
 
 <div id="bar"><div>
   <progress id="progress" value="0" max="1"></progress>
-  <div id="barInfo"><i id="barSw" hidden></i><span id="barText">Nicht verbunden</span></div>
+  <div id="barInfo"><i id="barSw" hidden></i><span id="barText">Nicht verbunden</span><button id="barDone" type="button" hidden aria-pressed="false">✓ fertig</button></div>
   <div class="actions">
     <button id="stepPrev" type="button" aria-label="vorherige Farbe"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
     <button id="sendImg" class="main">Verbinden</button>
@@ -468,6 +474,8 @@ const EN = {
   'Bild {0}': 'Image {0}', 'Speicher voll: bitte alte Bilder löschen oder als Datei speichern.': 'Storage full: delete old images or save as a file.', 'Wie soll die Datei heißen?': 'Name for the file?',
   'Pixelator-Bild {0}': 'Pixelator image {0}', 'Datei ist kein gespeichertes Pixelator-Bild.': 'File is not a saved Pixelator image.', 'Letzte Sitzung': 'Last session',
   'Letzte Sitzung fortgesetzt.': 'Last session restored.', 'Drehen geht nur mit einem Bild, nicht mit einem gespeicherten.': 'Rotating needs an image, not a saved design.',
+  '✓ fertig': '✓ done', 'Antippen: als fertig abhaken': 'Tap to tick off as done', '{0} fertig': '{0} done',
+  'Link teilen': 'Share link', 'Link kopiert.': 'Link copied.', 'Geteiltes Bild': 'Shared image', 'Geteiltes Bild geöffnet.': 'Shared image opened.', 'Link ist ungültig.': 'The link is invalid.',
   'Heller Modus': 'Light mode', 'Dunkler Modus': 'Dark mode',
   'Perlenvorlage': 'Bead template', 'Einkaufsliste': 'Shopping list', '{0} Perlen gesamt': '{0} beads in total', 'Vorlage gespeichert.': 'Template saved.',
   // colour names
@@ -501,7 +509,7 @@ $('theme').onclick = () => {
 };
 $('lang').onclick = () => { try { localStorage.setItem('pixelator-lang', LANG === 'en' ? 'de' : 'en'); } catch {} location.reload(); };
 console.assert(t('Farbe {0} von {1}: {2} · {3} Perlen', 1, 2, 'x', 3) === (LANG === 'en' ? 'Colour 1 of 2: x · 3 beads' : 'Farbe 1 von 2: x · 3 Perlen'), 'i18n self-check');
-let device, ch, img = null, grid = new Array(N * N).fill(-1), step = 0, busy = false, GW = N, GH = N, plateNo = 0, align = [.5, .5], real = new Array(N * N).fill(null), stepInfo = null, wakeLock = null, reconnecting = false, manualOff = false, exporting = false, beadsOk = false, saveT = 0; // real: true colour per cell // step: 0 = whole picture, k = k-th colour
+let device, ch, img = null, grid = new Array(N * N).fill(-1), step = 0, busy = false, GW = N, GH = N, plateNo = 0, align = [.5, .5], real = new Array(N * N).fill(null), stepInfo = null, wakeLock = null, reconnecting = false, manualOff = false, exporting = false, beadsOk = false, saveT = 0, done = new Set(); // real: true colour per cell // step: 0 = whole picture, k = k-th colour
 const msgs = [];
 
 // ---- colour maths: nearest palette colour in CIE Lab ----
@@ -828,6 +836,7 @@ function draw() {
   for (let k = 0; k <= GH; k += 6) { g.beginPath(); g.moveTo(m, m + k * cell); g.lineTo(m + GW * cell, m + k * cell); g.stroke(); }
   const counts = new Map(), plateCounts = new Map(), sel = stepSel(), multi = GW * GH > N * N && !exporting;
   const [px0, py0] = plateXY(), e = emptyColor(), rest = restColor(), useReal = $('real').checked;
+  let nDone = 0;
   for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
     const k = y * GW + x, i = grid[k], cx = m + (x + .5) * cell, cy = m + (y + .5) * cell;
     const onPlate = exporting || (Math.floor(x / N) === px0 && Math.floor(y / N) === py0), vis = onPlate && shown(i, sel, y % N);
@@ -839,7 +848,8 @@ function draw() {
       continue;
     }
     if (i < 0) { g.arc(cx, cy, cell * .14, 0, 7); g.fillStyle = '#d4d4d4'; g.fill(); continue; }
-    g.globalAlpha = vis ? 1 : multi && !onPlate ? .3 : .15; // other plates and other steps are faded
+    const isDone = !exporting && isDoneAt(x, y, i); if (isDone) nDone++;
+    g.globalAlpha = isDone ? .1 : vis ? 1 : multi && !onPlate ? .3 : .15; // done beads, other plates and other steps are faded
     g.arc(cx, cy, cell * .44, 0, 7); g.fillStyle = useReal && real[k] ? `rgb(${real[k].map(Math.round)})` : LIST[i].hex; g.fill();
     g.lineWidth = 1.6 * u; g.strokeStyle = '#1b1b1b'; g.stroke();
     g.beginPath(); g.arc(cx, cy, cell * .13, 0, 7); g.fillStyle = 'rgba(0,0,0,.25)'; g.fill(); // bead hole
@@ -852,15 +862,17 @@ function draw() {
     g.strokeStyle = '#2a5bd7'; g.lineWidth = 3 * u; g.strokeRect(m + px0 * N * cell, m + py0 * N * cell, N * cell, N * cell);
   }
   if (exporting) return;
+  g.fillStyle = '#1f9d4c'; g.font = `bold ${Math.round(15 * u)}px system-ui`; g.textAlign = 'center'; // a tick in the margin of every done row
+  for (let y = 0; y < GH; y++) if ([...Array(GW / N).keys()].some(px => done.has(`r${plateOf(px * N, y)}:${y % N}`))) g.fillText('✓', 9 * u, m + (y + .5) * cell);
   const pre = multi ? t('Platte {0}, ', plateNo + 1) : '';
   stepInfo = null;
   if (step && sel.mode === 'row') {
     const r = sel.rows[step - 1], n = plateCells().slice(r * N, r * N + N).filter(i => i >= 0).length;
-    stepInfo = { hex: null, text: t('Reihe {0} von {1} · {2} Perlen', r + 1, N, n) };
+    stepInfo = { hex: null, text: t('Reihe {0} von {1} · {2} Perlen', r + 1, N, n), key: `r${plateNo}:${r}` };
     $('stepHint').textContent = pre + stepInfo.text;
   } else if (step && sel.cols[step - 1] !== undefined) {
     const i = sel.cols[step - 1];
-    stepInfo = { hex: LIST[i].hex, text: t('Farbe {0} von {1}: {2} · {3} Perlen', step, sel.cols.length, label(LIST[i]), plateCounts.get(i)) };
+    stepInfo = { hex: LIST[i].hex, text: t('Farbe {0} von {1}: {2} · {3} Perlen', step, sel.cols.length, label(LIST[i]), plateCounts.get(i)), key: `c${plateNo}:${i}` };
     $('stepHint').textContent = pre + stepInfo.text + (sel.mode === 'build' && step > 1 ? t(' + vorherige Farben') : '')
       + (LIST[i].dev === 0 && $('stepRest').value === 'off' ? t(' · Achtung: Schwarz ist am Gerät „aus“, nimm „Rest schwach grau“') : '')
       + (LIST[i].dev === 2 && $('stepRest').value === 'white' ? t(' · Achtung: Weiß auf weißem Rest ist nicht zu sehen, nimm „Rest schwach grau“') : '');
@@ -869,8 +881,8 @@ function draw() {
   $('emptyHint').textContent = total ? t('Leere Felder werden gesendet als: ') + (e < 0 ? t('aus') : t(PALETTE[e].name))
     + (e < 0 && [...counts.keys()].some(i => LIST[i].dev === 0) ? t(' (Achtung: sieht aus wie schwarze Perlen)') : '') : '';
   $('legend').innerHTML = [...counts].sort((a, b) => b[1] - a[1])
-    .map(([i, c]) => `<span><i style="background:${LIST[i].hex}"></i>${label(LIST[i])} ${c}</span>`).join('')
-    + (total ? `<span><b>${t('{0} Perlen', total)}</b></span>` : `<span class="hint">${t('Noch kein Bild gewählt.')}</span>`);
+    .map(([i, c]) => `<span><button type="button" data-i="${i}" aria-pressed="${done.has(`c${plateNo}:${i}`)}" class="${done.has(`c${plateNo}:${i}`) ? 'done' : ''}" title="${t('Antippen: als fertig abhaken')}"><i style="background:${LIST[i].hex}"></i>${label(LIST[i])} ${c}</button></span>`).join('')
+    + (total ? `<span><b>${t('{0} Perlen', total)}</b>${nDone ? ' · ✓ ' + t('{0} fertig', nDone) : ''}</span>` : `<span class="hint">${t('Noch kein Bild gewählt.')}</span>`);
   syncBar(); saveSession();
 }
 // decode a device code back to a screen colour (inverse of rgb565's power curve)
@@ -887,6 +899,8 @@ function syncBar() {
   $('barSw').hidden = !stepInfo?.hex;
   if (stepInfo?.hex) $('barSw').style.background = stepInfo.hex;
   $('barText').textContent = stepInfo ? stepInfo.text : $('status').textContent;
+  $('barDone').hidden = !stepInfo?.key;
+  if (stepInfo?.key) $('barDone').setAttribute('aria-pressed', done.has(stepInfo.key));
   keepAwake(!!stepInfo);
 }
 // While beading colour by colour, keep the screen on.
@@ -975,7 +989,7 @@ function loadImage(src, fallback, credit) {
   const im = new Image();
   if (/^https?:/.test(src)) im.crossOrigin = 'anonymous'; // pixels of web images are only readable with CORS
   im.onload = () => {
-    img = im; userBox = null; edits.clear(); undoStack.length = 0; $('cropReset').hidden = true; $('src').hidden = $('srcHint').hidden = $('toPreview').hidden = false;
+    img = im; userBox = null; done.clear(); edits.clear(); undoStack.length = 0; $('cropReset').hidden = true; $('src').hidden = $('srcHint').hidden = $('toPreview').hidden = false;
     bgRGB = detectBackground(im); trimBox = findTrim(im, +$('bgTol').value); showValues(); renderVariants();
     $('credit').replaceChildren(...(credit || []));
   };
@@ -1237,7 +1251,7 @@ function designNow(name) {
 }
 function openDesign(d) {
   if (!d || !Array.isArray(d.cells) || d.cells.length !== d.w * d.h || !$('layout').querySelector(`option[value="${d.layout}"]`)) { log(t('Gespeichertes Bild ist ungültig.')); return; }
-  img = null; edits.clear(); undoStack.length = 0;
+  img = null; done.clear(); edits.clear(); undoStack.length = 0;
   $('src').hidden = $('srcHint').hidden = true; $('credit').textContent = t('Geöffnet: {0}', d.name); $('gridHint').textContent = '';
   $('layout').value = d.layout; setLayout();
   const allowed = allowedColors(), sameList = d.list === (LIST === HAMA ? 'hama' : 'dev') && Array.isArray(d.idx) && d.idx.length === d.cells.length;
@@ -1291,7 +1305,7 @@ function saveSession() {
   clearTimeout(saveT);
   saveT = setTimeout(() => {
     if (!grid.some(i => i >= 0)) return;
-    try { localStorage.setItem(SESSION, JSON.stringify({ d: designNow(t('Letzte Sitzung')), step, plateNo, stepMode: $('stepMode').value })); } catch {}
+    try { localStorage.setItem(SESSION, JSON.stringify({ d: designNow(t('Letzte Sitzung')), step, plateNo, stepMode: $('stepMode').value, done: [...done] })); } catch {}
   }, 800);
 }
 function restoreSession() {
@@ -1300,9 +1314,54 @@ function restoreSession() {
   openDesign(s.d); if (!grid.some(i => i >= 0)) return;
   if ($('stepMode').querySelector(`option[value="${s.stepMode}"]`)) $('stepMode').value = s.stepMode;
   if (s.plateNo > 0 && s.plateNo < GW * GH / (N * N)) { plateNo = s.plateNo; $('plate').value = plateNo; }
+  if (Array.isArray(s.done)) done = new Set(s.done.filter(k => typeof k === 'string'));
   step = Math.max(0, Math.min(s.step | 0, stepCount())); draw();
   log(t('Letzte Sitzung fortgesetzt.'));
 }
+// ---- ticking off: a colour or a row of a plate is marked done and drawn faded ----
+function plateOf(x, y) { return Math.floor(y / N) * (GW / N) + Math.floor(x / N); }
+function isDoneAt(x, y, i) { const p = plateOf(x, y); return done.has(`c${p}:${i}`) || done.has(`r${p}:${y % N}`); }
+function toggleDone(key) { if (!done.delete(key)) done.add(key); draw(); }
+$('legend').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) toggleDone(`c${plateNo}:${b.dataset.i}`); });
+$('barDone').onclick = () => {
+  if (!stepInfo?.key) return;
+  const now = !done.has(stepInfo.key); toggleDone(stepInfo.key);
+  if (now && step < stepCount()) goStep(step + 1); // done: straight on to the next colour or row
+};
+$('board').addEventListener('click', e => { // tap a row number to tick that row off
+  if ($('edit').checked) return;
+  const cv = $('board'), r = cv.getBoundingClientRect(), k = cv.width / r.width, u = cv.width / 600, m = 34 * u, cell = (cv.width - m - 8 * u) / Math.max(GW, GH);
+  const x = (e.clientX - r.left) * k, y = Math.floor(((e.clientY - r.top) * k - m) / cell);
+  if (x >= m || y < 0 || y >= GH) return;
+  const p = plateOf(plateXY()[0] * N, y); // side-by-side plates: the row of the selected plate
+  toggleDone(`r${p}:${y % N}`);
+});
+// ---- share by link: the whole design, compressed into the part after # (never sent to a server) ----
+// shortcut: a 48 × 48 photo gives a link of several KB, fine for messengers; a short-link service would need a server
+const b64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+async function packDesign(d) {
+  const { thumb, date, ...keep } = d;
+  const z = new Blob([JSON.stringify(keep)]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+  return b64url(new Uint8Array(await new Response(z).arrayBuffer()));
+}
+async function unpackDesign(str) {
+  const bin = atob(str.replace(/-/g, '+').replace(/_/g, '/')), bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+  if (bytes.length > 200000) throw new Error('too big');
+  const z = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return JSON.parse(await new Response(z).text());
+}
+async function openSharedLink() {
+  const m = location.hash.match(/^#p=([\w-]+)$/); if (!m) return;
+  history.replaceState(null, '', location.pathname + location.search); // so a reload does not open it again
+  try { const d = await unpackDesign(m[1]); d.name = String(d.name || t('Geteiltes Bild')).slice(0, 80); openDesign(d); log(t('Geteiltes Bild geöffnet.')); }
+  catch { log(t('Link ist ungültig.')); }
+}
+$('shareLink').onclick = async () => {
+  if (isEmpty()) return;
+  const url = location.origin + location.pathname + '#p=' + await packDesign(designNow(t('Geteiltes Bild')));
+  if (navigator.share) { try { await navigator.share({ url, title: 'Pixelator' }); } catch {} return; }
+  try { await navigator.clipboard.writeText(url); log(t('Link kopiert.')); } catch { prompt(t('Link teilen'), url); }
+};
 // ---- template: the bead picture with grid numbers and a shopping list, to share or print ----
 function templateCanvas() {
   const cv = $('board'), w0 = cv.width, s0 = step;
@@ -1397,7 +1456,7 @@ $('sendImg').onclick = () => {
   if (!(device && device.gatt.connected)) return $('connectSmart').click();
   step = 0; draw(); sendCodes(frameCodes());
 };
-const done = () => { log(t('Fertig: Bild ist auf dem Pixelator.')); navigator.vibrate?.(80); };
+const sentDone = () => { log(t('Fertig: Bild ist auf dem Pixelator.')); navigator.vibrate?.(80); };
 async function sendCodes(codes) {
   if (busy) return; busy = true;
   const data = new Uint8Array(N * N * 2);
@@ -1417,13 +1476,14 @@ async function sendCodes(codes) {
       const r = await waitMsg(mark, /OK|Done|Interrupted|^[ODI]/, 3000);
       if (!r) { log(t('Keine Antwort vom Pixelator, Abbruch.')); return; }
       if (/^I/.test(r)) { log(t('Pixelator meldet Abbruch: {0}', r)); return; }
-      if (/Done|^D/.test(r)) { done(); return; }
+      if (/Done|^D/.test(r)) { sentDone(); return; }
     }
-    if (await waitMsg(msgs.length - 1, /Done|^D/, 3000)) done(); else log(t('Alle Pakete gesendet, aber kein „Done“ erhalten.'));
+    if (await waitMsg(msgs.length - 1, /Done|^D/, 3000)) sentDone(); else log(t('Alle Pakete gesendet, aber kein „Done“ erhalten.'));
   } catch (e) { log(t('Fehler beim Senden: {0}', e.message)); }
   finally { busy = false; syncBar(); }
 }
 restoreSession();
+openSharedLink();
 // offline use once installed (only on https; the local test server has no service worker)
 if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(e => console.warn('offline copy unavailable:', e.message));
 }
