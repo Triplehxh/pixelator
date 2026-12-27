@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pixelator</title>
 <meta name="description" content="Bilder in Perlenmotive umwandeln und an den smART Pixelator 2.0 senden.">
-<meta name="theme-color" content="#f2f2f2" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#0b0b0c">
+<script>/* theme before first paint: dark unless the user picked light */ try { document.documentElement.dataset.theme = localStorage.getItem('pixelator-theme') || 'dark'; } catch { document.documentElement.dataset.theme = 'dark'; }</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -17,16 +17,15 @@
 <style>
   /* Palette "white-signal-red" and type "Chivo" dealt by tasteskill: neutral ground so the bead colours carry the colour, one red accent. */
   :root {
-    color-scheme: light dark;
+    color-scheme: light;
     --bg: #f2f2f2; --card: #ffffff; --ink: #0a0a0a; --muted: #5c5c5c; --line: #e3e3e3; --tonal: #ececec; --tonal-hover: #e2e2e2;
     --accent: #d92b21; --accent-hover: #bf241b; --accent-ink: #fff; --ok: #1f9d4c; --ring: #1b1b1b;
     --r: 16px; --r-s: 10px; --bar-h: 168px;
     --font: Chivo, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #0b0b0c; --card: #18181a; --ink: #f3f3f3; --muted: #a6a6a6; --line: #2b2b2e; --tonal: #26262a; --tonal-hover: #313136;
+  [data-theme=dark] { color-scheme: dark;
+    --bg: #0b0b0c; --card: #18181a; --ink: #f3f3f3; --muted: #a6a6a6; --line: #2b2b2e; --tonal: #26262a; --tonal-hover: #313136;
       --accent: #e0362c; --accent-hover: #f0473d; --ok: #39c46a; --ring: #000; }
-  }
   * { box-sizing: border-box; min-width: 0; }
   [hidden] { display: none !important; }
   html { -webkit-text-size-adjust: 100%; }
@@ -47,7 +46,7 @@
 
   /* cards */
   section { background: var(--card); border-radius: var(--r); padding: 1.1rem 1rem; margin-bottom: .75rem; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
-  @media (prefers-color-scheme: dark) { section { box-shadow: none; border: 1px solid var(--line); } }
+  [data-theme=dark] section { box-shadow: none; border: 1px solid var(--line); }
   h2 { font-size: 1.05rem; font-weight: 600; letter-spacing: -.01em; margin: 0 0 .75rem; display: flex; align-items: baseline; gap: .5rem; }
   h2 small { font-weight: 400; color: var(--muted); font-size: .9rem; }
   h3 { font-size: .95rem; font-weight: 600; margin: 1rem 0 .4rem; }
@@ -176,6 +175,7 @@
 <header class="appbar"><div class="in">
   <span class="logo" aria-hidden="true"><i style="background:#d92b21"></i><i style="background:#f5b700"></i><i style="background:#2f6fdf"></i><i style="background:#2bb24c"></i></span>
   <h1>Pixelator</h1>
+  <button id="theme" type="button" class="ghost" style="font-size:16px;padding:.25rem .55rem;min-height:36px;min-width:36px"></button>
   <button id="lang" type="button" class="ghost" aria-label="Language / Sprache" style="font-size:14px;padding:.25rem .7rem;min-height:36px">DE</button>
   <button id="chip" type="button" class="ghost"><i id="dot"></i><span id="chipText">Getrennt</span></button>
 </div></header>
@@ -469,6 +469,7 @@ const EN = {
   'Bild {0}': 'Image {0}', 'Speicher voll: bitte alte Bilder löschen oder als Datei speichern.': 'Storage full: delete old images or save as a file.', 'Wie soll die Datei heißen?': 'Name for the file?',
   'Pixelator-Bild {0}': 'Pixelator image {0}', 'Datei ist kein gespeichertes Pixelator-Bild.': 'File is not a saved Pixelator image.', 'Letzte Sitzung': 'Last session',
   'Letzte Sitzung fortgesetzt.': 'Last session restored.', 'Drehen geht nur mit einem Bild, nicht mit einem gespeicherten.': 'Rotating needs an image, not a saved design.',
+  'Heller Modus': 'Light mode', 'Dunkler Modus': 'Dark mode',
   'Perlenvorlage': 'Bead template', 'Einkaufsliste': 'Shopping list', '{0} Perlen gesamt': '{0} beads in total', 'Vorlage gespeichert.': 'Template saved.',
   // colour names
   'Schwarz': 'Black', 'Grau': 'Grey', 'Weiß': 'White', 'Braun': 'Brown', 'Orange': 'Orange', 'Rot': 'Red', 'Rosa': 'Pink', 'Flieder': 'Lilac', 'Lila': 'Purple',
@@ -487,6 +488,18 @@ if (LANG === 'en') {
 }
 document.documentElement.lang = LANG;
 $('lang').textContent = LANG === 'en' ? 'DE' : 'EN';
+function showTheme() {
+  const dark = document.documentElement.dataset.theme === 'dark';
+  $('theme').textContent = dark ? '☀️' : '🌙';
+  $('theme').setAttribute('aria-label', t(dark ? 'Heller Modus' : 'Dunkler Modus'));
+  document.querySelector('meta[name=theme-color]').content = dark ? '#0b0b0c' : '#f2f2f2';
+}
+showTheme();
+$('theme').onclick = () => {
+  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = next; try { localStorage.setItem('pixelator-theme', next); } catch {}
+  showTheme(); draw();
+};
 $('lang').onclick = () => { try { localStorage.setItem('pixelator-lang', LANG === 'en' ? 'de' : 'en'); } catch {} location.reload(); };
 console.assert(t('Farbe {0} von {1}: {2} · {3} Perlen', 1, 2, 'x', 3) === (LANG === 'en' ? 'Colour 1 of 2: x · 3 beads' : 'Farbe 1 von 2: x · 3 Perlen'), 'i18n self-check');
 let device, ch, img = null, grid = new Array(N * N).fill(-1), step = 0, busy = false, GW = N, GH = N, plateNo = 0, align = [.5, .5], real = new Array(N * N).fill(null), stepInfo = null, wakeLock = null, reconnecting = false, manualOff = false, exporting = false, beadsOk = false, saveT = 0; // real: true colour per cell // step: 0 = whole picture, k = k-th colour
