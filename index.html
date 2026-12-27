@@ -157,6 +157,18 @@
   .tabs button[aria-selected=true] svg { stroke-width: 2.2; }
   svg.ic { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
+  /* mode variants: four small previews to tap */
+  #variants { display: grid; grid-template-columns: repeat(4, 1fr); gap: .4rem; margin-bottom: .6rem; }
+  #variants button { padding: .3rem .3rem .25rem; display: flex; flex-direction: column; align-items: center; gap: .2rem; font-size: 12px; border: 2px solid transparent; }
+  #variants button[aria-pressed=true] { border-color: var(--accent); }
+  #variants img { width: 100%; aspect-ratio: 1; object-fit: contain; image-rendering: pixelated; background: #fff; border-radius: 6px; }
+  #printArea { display: none; }
+  @media print {
+    body { padding: 0; background: #fff; }
+    body > *:not(#printArea) { display: none !important; }
+    #printArea { display: block; }
+    #printArea img { width: 100%; }
+  }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
@@ -164,6 +176,7 @@
 <header class="appbar"><div class="in">
   <span class="logo" aria-hidden="true"><i style="background:#d92b21"></i><i style="background:#f5b700"></i><i style="background:#2f6fdf"></i><i style="background:#2bb24c"></i></span>
   <h1>Pixelator</h1>
+  <button id="lang" type="button" class="ghost" aria-label="Language / Sprache" style="font-size:14px;padding:.25rem .7rem;min-height:36px">DE</button>
   <button id="chip" type="button" class="ghost"><i id="dot"></i><span id="chipText">Getrennt</span></button>
 </div></header>
 
@@ -208,7 +221,10 @@
 <div class="panel" id="tab-vorschau" role="tabpanel" aria-label="Vorschau" hidden>
 <section>
   <h2>Vorschau <small id="sizeLabel">(24 × 24)</small></h2>
-  <label class="chk"><input type="checkbox" id="edit"> Bearbeiten</label>
+  <div class="row" style="gap:1rem">
+    <label class="chk"><input type="checkbox" id="edit"> Bearbeiten</label>
+    <label class="chk"><input type="checkbox" id="ledView"> So leuchtet es</label>
+  </div>
   <div id="editTools" hidden>
     <div class="toolbar">
       <span class="seg" role="radiogroup" aria-label="Werkzeug">
@@ -235,6 +251,7 @@
 </div>
 <section>
   <h2>Platzierung</h2>
+  <div id="variants" role="group" aria-label="Modus" hidden></div>
   <label class="s wide">Platten
     <select id="layout">
       <option value="1x1">1 Platte (24 × 24)</option>
@@ -259,6 +276,11 @@
       <option value="dither">Foto mit Rasterung</option>
     </select>
   </label>
+  <label class="s" style="margin-top:.3rem">Max. Farben <input type="range" id="maxCols" min="0" max="16" value="0"><output></output></label>
+  <div class="row" style="margin-top:.3rem">
+    <label class="chk"><input type="checkbox" id="mirror"> Spiegeln (für die Bügelseite)</label>
+    <button type="button" id="rotate">Drehen 90°</button>
+  </div>
   <details class="fine"><summary>Feinjustierung</summary>
   <div class="grid2">
     <label class="chk"><input type="checkbox" id="trim" checked> Leeren Rand abschneiden</label>
@@ -276,7 +298,7 @@
     <details class="info"><summary aria-label="Erklärung">ⓘ</summary><p class="hint">Jedes Feld leuchtet in seiner Bildfarbe. Aus = nur die 16 Farben der Original-App.</p></details></div>
   <div><label class="chk"><input type="checkbox" id="hama"> In Hama-Farben umwandeln</label>
     <details class="info"><summary aria-label="Erklärung">ⓘ</summary><p class="hint">Perlenliste zum Nachstecken mit Hama-Farben. Der Pixelator zeigt dann die nächste seiner 16 Farben.</p></details></div>
-  <h3>Erlaubte Farben</h3>
+  <h3 id="palTitle">Erlaubte Farben</h3>
   <p class="hint" id="palHint" style="margin:0 0 .4rem"></p>
   <div class="row" style="gap:.4rem"><button id="palAll" type="button">Alle</button><button id="palNone" type="button">Keine</button></div>
   <div id="palette"></div>
@@ -298,9 +320,9 @@
   <label class="s wide" style="grid-template-columns: 9.5em 1fr; margin-top:.4rem" id="plateRow" hidden>Platte
     <select id="plate" aria-label="Platte"></select>
   </label>
-  <h3>Farbe für Farbe</h3>
+  <h3>Schritt für Schritt</h3>
   <div class="row">
-    <select id="stepMode" aria-label="Schrittart"><option value="single">nur diese Farbe</option><option value="build">aufbauend</option></select>
+    <select id="stepMode" aria-label="Schrittart"><option value="single">nur diese Farbe</option><option value="build">aufbauend</option><option value="row">Reihe für Reihe</option></select>
     <select id="stepRest" aria-label="Rest"><option value="dim">Rest schwach grau</option><option value="white">Rest weiß</option><option value="off">Rest aus</option></select>
     <button id="stepAll" type="button">Ganzes Bild</button>
   </div>
@@ -319,6 +341,15 @@
     <input type="file" id="importDesign" accept=".json,application/json" hidden>
   </div>
   <div id="designs"></div>
+</section>
+
+<section>
+  <h2>Vorlage</h2>
+  <p class="hint" style="margin:0 0 .6rem">Bild mit Raster und Einkaufsliste der Perlen.</p>
+  <div class="row">
+    <button type="button" id="shareTpl" class="main">Vorlage teilen</button>
+    <button type="button" id="printTpl">Drucken / PDF</button>
+  </div>
 </section>
 
 <section>
@@ -351,6 +382,7 @@
     <button type="button" role="tab" data-tab="gespeichert" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>Gespeichert</button>
   </nav>
 </div></div>
+<div id="printArea"></div>
 
 <script>
 {
@@ -382,7 +414,83 @@ const HAMA = [
 ].map(([nr, name, hex]) => ({ nr, name, hex: hex.toLowerCase(), rgb: [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)) }));
 
 const $ = id => document.getElementById(id);
-let device, ch, img = null, grid = new Array(N * N).fill(-1), step = 0, busy = false, GW = N, GH = N, plateNo = 0, align = [.5, .5], real = new Array(N * N).fill(null), stepInfo = null, wakeLock = null, reconnecting = false, manualOff = false; // real: true colour per cell // step: 0 = whole picture, k = k-th colour
+// ---- languages: English by default, German on request; German text is the key ----
+const LANG = (() => { try { return localStorage.getItem('pixelator-lang') || 'en'; } catch { return 'en'; } })();
+const LOC = LANG === 'en' ? 'en-GB' : 'de-DE';
+const EN = {
+  'Getrennt': 'Disconnected', 'Verbunden': 'Connected', 'Verbinde …': 'Connecting …', 'Verbinden': 'Connect', 'Pixelator suchen': 'Find Pixelator',
+  'Alle Geräte': 'All devices', 'Trennen': 'Disconnect', 'Nicht verbunden': 'Not connected', 'Bild': 'Image', 'Online suchen, z. B. Katze': 'Search online, e.g. cat',
+  'Bild online suchen': 'Search images online', 'Suchen': 'Search', 'nur Pixel-Art': 'pixel art only', 'Mehr Ergebnisse': 'More results', 'Bild wählen': 'Choose image',
+  'Kamera': 'Camera', 'Ausschnitt mit dem Finger über das Bild ziehen. Nur der helle Bereich wird zu Perlen.': 'Drag over the image to crop. Only the bright area becomes beads.',
+  'Ausschnitt zurücksetzen': 'Reset crop', 'Weiter: Platzieren →': 'Next: placement →', 'Platzierung': 'Placement', 'Platten': 'Plates',
+  '1 Platte (24 × 24)': '1 plate (24 × 24)', '2 nebeneinander (48 × 24)': '2 side by side (48 × 24)', '2 übereinander (24 × 48)': '2 stacked (24 × 48)',
+  '4 Platten, 2 × 2 (48 × 48)': '4 plates, 2 × 2 (48 × 48)', 'Ausrichten': 'Align', 'Bild ausrichten': 'Align image', 'oben links': 'top left', 'oben': 'top',
+  'oben rechts': 'top right', 'links': 'left', 'Mitte': 'centre', 'rechts': 'right', 'unten links': 'bottom left', 'unten': 'bottom', 'unten rechts': 'bottom right',
+  'Modus': 'Mode', 'Perlen-Vorlage (Raster erkennen)': 'Bead template (detect grid)', 'Pixel-Art (häufigste Farbe)': 'Pixel art (most common colour)',
+  'Foto (Mischfarbe)': 'Photo (average colour)', 'Foto mit Rasterung': 'Photo with dithering', 'Vorlage': 'Template', 'Pixel-Art': 'Pixel art', 'Foto': 'Photo', 'Rasterung': 'Dithered',
+  'Max. Farben': 'Max. colours', 'alle': 'all', 'Spiegeln (für die Bügelseite)': 'Mirror (for the ironing side)', 'Drehen 90°': 'Rotate 90°',
+  'Feinjustierung': 'Fine-tuning', 'Leeren Rand abschneiden': 'Trim empty border', 'Hintergrund ohne Perlen': 'No beads on background', 'Toleranz': 'Tolerance',
+  'Links/Rechts': 'Left/right', 'Oben/Unten': 'Up/down', 'Helligkeit': 'Brightness', 'Kontrast': 'Contrast', 'Sättigung': 'Saturation',
+  'Echte Farben senden': 'Send true colours', 'Erklärung': 'Explanation', 'Jedes Feld leuchtet in seiner Bildfarbe. Aus = nur die 16 Farben der Original-App.': 'Each cell lights up in its own image colour. Off = only the 16 colours of the original app.',
+  'In Hama-Farben umwandeln': 'Convert to Hama colours', 'Perlenliste zum Nachstecken mit Hama-Farben. Der Pixelator zeigt dann die nächste seiner 16 Farben.': 'Bead list in Hama colours to follow while beading. The Pixelator then shows the closest of its 16 colours.',
+  'Erlaubte Farben': 'Allowed colours', 'Meine Perlen': 'My beads', 'Alle': 'All', 'Keine': 'None', 'Alle Einstellungen zurücksetzen': 'Reset all settings',
+  'Vorschau': 'Preview', 'Bearbeiten': 'Edit', 'So leuchtet es': 'As it lights up', 'Werkzeug': 'Tool', '✏️ Stift': '✏️ Pen', '💧 Pipette': '💧 Picker', '🪣 Füllen': '🪣 Fill',
+  '⌫ Radierer': '⌫ Eraser', 'eigene Farbe': 'custom colour', 'Farbe': 'Colour', '↶ Rückgängig': '↶ Undo', 'verkleinern': 'zoom out', 'vergrößern': 'zoom in', 'Verwerfen': 'Discard',
+  'Mit zwei Fingern zoomen und verschieben.': 'Pinch with two fingers to zoom and pan.', 'Senden': 'Send', 'Leere Felder': 'Empty cells', 'automatisch': 'automatic',
+  'aus (wie Schwarz)': 'off (like black)', 'Platte': 'Plate', 'Schritt für Schritt': 'Step by step', 'Schrittart': 'Step type', 'nur diese Farbe': 'this colour only',
+  'aufbauend': 'building up', 'Reihe für Reihe': 'row by row', 'Rest': 'Rest', 'Rest schwach grau': 'rest dim grey', 'Rest weiß': 'rest white', 'Rest aus': 'rest off', 'Ganzes Bild': 'Whole image',
+  'Mit ▶ unten leuchtet nur die erste Farbe (die häufigste), dann die nächste. Ist der Pixelator verbunden, wird jeder Schritt sofort gesendet.': 'With ▶ below only the first colour (the most common) lights up, then the next. When the Pixelator is connected, each step is sent right away.',
+  'Gespeicherte Bilder': 'Saved images', 'Gespeichert wird das fertige Perlenbild mit deinen Korrekturen, im Browser dieses Geräts. Als Datei kannst du es sichern oder auf ein anderes Gerät bringen.': 'This saves the finished bead image with your corrections in this device’s browser. As a file you can back it up or move it to another device.',
+  'Vorschau speichern': 'Save preview', 'Als Datei': 'As file', 'Datei öffnen': 'Open file', 'Bild mit Raster und Einkaufsliste der Perlen.': 'Image with grid and a shopping list of the beads.',
+  'Vorlage teilen': 'Share template', 'Drucken / PDF': 'Print / PDF', 'Technik: Befehle und Log': 'Technical: commands and log', 'System-Version': 'System version',
+  'Befehl in Hex': 'Command in hex', 'Log leeren': 'Clear log', 'vorherige Farbe': 'previous step', 'nächste Farbe': 'next step', 'Bereiche': 'Sections', 'Gespeichert': 'Saved',
+  'Raster erkannt: {0} × {1} Perlen': 'Grid detected: {0} × {1} beads', ' (größer als {0} × {1}: nur ein Teil passt, Ausschnitt ziehen oder ausrichten)': ' (larger than {0} × {1}: only part fits, crop or align)',
+  'Passt auf {0}': 'Fits on {0}', 'Kein Perlenraster erkannt, nehme die häufigste Farbe pro Feld.': 'No bead grid detected, using the most common colour per cell.',
+  'Platte {0}, ': 'Plate {0}, ', 'Reihe {0} von {1} · {2} Perlen': 'Row {0} of {1} · {2} beads', 'Farbe {0} von {1}: {2} · {3} Perlen': 'Colour {0} of {1}: {2} · {3} beads',
+  ' + vorherige Farben': ' + previous colours', ' · Achtung: Schwarz ist am Gerät „aus“, nimm „Rest schwach grau“': ' · Note: black is “off” on the device, use “rest dim grey”',
+  ' · Achtung: Weiß auf weißem Rest ist nicht zu sehen, nimm „Rest schwach grau“': ' · Note: white on a white rest is invisible, use “rest dim grey”',
+  'Ganzes Bild. Mit ▶ unten leuchtet nur die erste Farbe (die häufigste), dann die nächste.': 'Whole image. With ▶ below only the first colour (the most common) lights up, then the next.',
+  'Leere Felder werden gesendet als: ': 'Empty cells are sent as: ', 'aus': 'off', ' (Achtung: sieht aus wie schwarze Perlen)': ' (note: looks like black beads)',
+  '{0} Perlen': '{0} beads', 'Noch kein Bild gewählt.': 'No image chosen yet.', 'Sendet …': 'Sending …', 'An Pixelator senden': 'Send to Pixelator',
+  'Hake an, welche Hama-Perlen (Midi) du hast. Nur diese werden verwendet. Farbwerte sind angenähert.': 'Tick the Hama beads (Midi) you own. Only these are used. Colour values are approximate.',
+  'Farben des Pixelators, die benutzt werden dürfen:': 'Pixelator colours that may be used:', 'wird am Pixelator {0}': 'shown as {0} on the Pixelator',
+  'Bild konnte nicht geladen werden.': 'Image could not be loaded.', 'Suche …': 'Searching …', '{0} von {1}': '{0} by {1}', ' · Lizenz CC ': ' · licence CC ', 'Quelle: ': 'Source: ',
+  'Nichts gefunden. Anderes Wort probieren, auch auf Englisch.': 'Nothing found. Try another word.', 'Suche fehlgeschlagen: {0}': 'Search failed: {0}',
+  'Bluetooth gesperrt: Seite gilt nicht als sicher. Chrome-Flag „unsafely-treat-insecure-origin-as-secure“ mit {0} setzen und Chrome neu starten.': 'Bluetooth blocked: the page is not secure. Set the Chrome flag “unsafely-treat-insecure-origin-as-secure” for {0} and restart Chrome.',
+  'Dieser Browser hat kein Web Bluetooth. Chrome verwenden.': 'This browser has no Web Bluetooth. Use Chrome.', 'Bereit. Nicht verbunden.': 'Ready. Not connected.',
+  'Verbindungsversuch {0} fehlgeschlagen: {1}': 'Connection attempt {0} failed: {1}', 'Gewählt: {0}': 'Selected: {0}', '(ohne Namen)': '(no name)', 'Fehler: {0}': 'Error: {0}',
+  'Schnittstelle ffe6 nicht gefunden. Ist das wirklich der Pixelator?': 'Characteristic ffe6 not found. Is this really the Pixelator?', 'Verbunden mit {0}.': 'Connected to {0}.', 'Gerät': 'device',
+  'Verbindung getrennt.': 'Disconnected.', 'Verbindung verloren, verbinde neu …': 'Connection lost, reconnecting …', 'Neu verbinden fehlgeschlagen ({0}/5).': 'Reconnect failed ({0}/5).',
+  'Nicht verbunden. Unten auf „Verbinden“ tippen.': 'Not connected. Tap “Connect” below.', 'Keine Antwort „OK_01“ auf den Start-Befehl, Abbruch.': 'No “OK_01” reply to the start command, aborted.',
+  'Abbruch: Verbindung weg.': 'Aborted: connection lost.', 'Keine Antwort vom Pixelator, Abbruch.': 'No reply from the Pixelator, aborted.', 'Pixelator meldet Abbruch: {0}': 'Pixelator reports abort: {0}',
+  'Fertig: Bild ist auf dem Pixelator.': 'Done: the image is on the Pixelator.', 'Alle Pakete gesendet, aber kein „Done“ erhalten.': 'All packets sent, but no “Done” received.', 'Fehler beim Senden: {0}': 'Send error: {0}',
+  '({0} × {1}, {2} Platten; Platte antippen zum Auswählen)': '({0} × {1}, {2} plates; tap a plate to select it)', 'Platte {0} ({1})': 'Plate {0} ({1})',
+  'Gespeichertes Bild ist ungültig.': 'Saved image is invalid.', 'Geöffnet: {0}': 'Opened: {0}', 'Öffnen': 'Open', 'Löschen': 'Delete', '„{0}“ löschen?': 'Delete “{0}”?',
+  'Noch nichts gespeichert.': 'Nothing saved yet.', 'Die Vorschau ist leer, nichts zu speichern.': 'The preview is empty, nothing to save.', 'Wie soll das Bild heißen?': 'Name for the image?',
+  'Bild {0}': 'Image {0}', 'Speicher voll: bitte alte Bilder löschen oder als Datei speichern.': 'Storage full: delete old images or save as a file.', 'Wie soll die Datei heißen?': 'Name for the file?',
+  'Pixelator-Bild {0}': 'Pixelator image {0}', 'Datei ist kein gespeichertes Pixelator-Bild.': 'File is not a saved Pixelator image.', 'Letzte Sitzung': 'Last session',
+  'Letzte Sitzung fortgesetzt.': 'Last session restored.', 'Drehen geht nur mit einem Bild, nicht mit einem gespeicherten.': 'Rotating needs an image, not a saved design.',
+  'Perlenvorlage': 'Bead template', 'Einkaufsliste': 'Shopping list', '{0} Perlen gesamt': '{0} beads in total', 'Vorlage gespeichert.': 'Template saved.',
+  // colour names
+  'Schwarz': 'Black', 'Grau': 'Grey', 'Weiß': 'White', 'Braun': 'Brown', 'Orange': 'Orange', 'Rot': 'Red', 'Rosa': 'Pink', 'Flieder': 'Lilac', 'Lila': 'Purple',
+  'Dunkelblau': 'Dark blue', 'Blau': 'Blue', 'Hellblau': 'Light blue', 'Gelb': 'Yellow', 'Hellgrün': 'Light green', 'Grün': 'Green', 'Dunkelgrün': 'Dark green',
+  'Creme': 'Cream', 'Rotbraun': 'Reddish brown', 'Hellbraun': 'Light brown', 'Dunkelrot': 'Dark red', 'Hautfarbe': 'Skin', 'Beige': 'Beige', 'Weinrot': 'Burgundy',
+  'Türkis': 'Turquoise', 'Pink': 'Hot pink', 'Pastellgelb': 'Pastel yellow', 'Pastellrot': 'Pastel red', 'Pastelllila': 'Pastel purple', 'Pastellblau': 'Pastel blue',
+  'Pastellgrün': 'Pastel green', 'Pastellrosa': 'Pastel pink', 'Azurblau': 'Azure', 'Teddybraun': 'Teddy brown', 'Hellgrau': 'Light grey', 'Dunkelgrau': 'Dark grey', 'Petrol': 'Petrol',
+};
+function t(s, ...a) { return (LANG === 'en' && EN[s] || s).replace(/\{(\d)\}/g, (_, n) => a[n]); }
+// static page text: translate text nodes and labels once at start
+if (LANG === 'en') {
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement.closest('script, style, #log') ? 2 : 1 });
+  for (let n; (n = w.nextNode());) { const k = n.nodeValue.trim(); if (k && EN[k]) n.nodeValue = n.nodeValue.replace(k, EN[k]); }
+  for (const el of document.querySelectorAll('[placeholder], [aria-label], [title]'))
+    for (const at of ['placeholder', 'aria-label', 'title']) { const v = el.getAttribute(at); if (v && EN[v]) el.setAttribute(at, EN[v]); }
+}
+document.documentElement.lang = LANG;
+$('lang').textContent = LANG === 'en' ? 'DE' : 'EN';
+$('lang').onclick = () => { try { localStorage.setItem('pixelator-lang', LANG === 'en' ? 'de' : 'en'); } catch {} location.reload(); };
+console.assert(t('Farbe {0} von {1}: {2} · {3} Perlen', 1, 2, 'x', 3) === (LANG === 'en' ? 'Colour 1 of 2: x · 3 beads' : 'Farbe 1 von 2: x · 3 Perlen'), 'i18n self-check');
+let device, ch, img = null, grid = new Array(N * N).fill(-1), step = 0, busy = false, GW = N, GH = N, plateNo = 0, align = [.5, .5], real = new Array(N * N).fill(null), stepInfo = null, wakeLock = null, reconnecting = false, manualOff = false, exporting = false, beadsOk = false, saveT = 0; // real: true colour per cell // step: 0 = whole picture, k = k-th colour
 const msgs = [];
 
 // ---- colour maths: nearest palette colour in CIE Lab ----
@@ -597,20 +705,22 @@ function convert() {
   const box = currentBox();
   drawSrc(box);
   $('gridHint').textContent = '';
+  beadsOk = false;
   if ($('mode').value === 'beads') {
     const r = beadGrid(box, tol, dropBg, allowed);
     if (r) {
-      $('gridHint').textContent = `Raster erkannt: ${r.cols} × ${r.rows} Perlen` + (r.cols > GW || r.rows > GH ? ` (größer als ${GW} × ${GH}: nur ein Teil passt, Ausschnitt ziehen oder ausrichten)` : '');
+      beadsOk = true;
+      $('gridHint').textContent = t('Raster erkannt: {0} × {1} Perlen', r.cols, r.rows) + (r.cols > GW || r.rows > GH ? t(' (größer als {0} × {1}: nur ein Teil passt, Ausschnitt ziehen oder ausrichten)', GW, GH) : '');
       const need = `${r.cols > N ? 2 : 1}x${r.rows > N ? 2 : 1}`;
       if ((r.cols > GW || r.rows > GH) && need !== $('layout').value && r.cols <= 2 * N && r.rows <= 2 * N) {
         const b = document.createElement('button'); b.type = 'button'; b.style.marginLeft = '.5rem';
-        b.textContent = 'Passt auf ' + $('layout').querySelector(`option[value="${need}"]`).textContent;
+        b.textContent = t('Passt auf {0}', $('layout').querySelector(`option[value="${need}"]`).textContent);
         b.onclick = () => { $('layout').value = need; update(); };
         $('gridHint').append(b);
       }
-      applyEdits(); draw(); return;
+      finish(); return;
     }
-    $('gridHint').textContent = 'Kein Perlenraster erkannt, nehme die häufigste Farbe pro Feld.';
+    $('gridHint').textContent = t('Kein Perlenraster erkannt, nehme die häufigste Farbe pro Feld.');
   }
   // fit the box into the square, then apply zoom and offset
   const SW = GW * K, SH = GH * K;
@@ -652,72 +762,119 @@ function convert() {
       }
     }
   }
-  applyEdits(); draw();
+  finish();
 }
+// After conversion: fewer colours, mirror, then the user's edits (kept in displayed positions).
+function finish() { limitColours(); if ($('mirror').checked) mirrorGrid(); applyEdits(); draw(); }
+// Keep the k most used colours; every other bead takes the nearest kept one, and each kept colour
+// gets one shared true colour, so exactly k colours light up.
+function limitColours() {
+  const k = +$('maxCols').value; if (!k) return;
+  const c = new Map(); grid.forEach(i => i >= 0 && c.set(i, (c.get(i) || 0) + 1));
+  if (c.size > k) {
+    const keep = [...c].sort((a, b) => b[1] - a[1]).slice(0, k).map(x => x[0]);
+    grid.forEach((i, j) => { if (i >= 0 && !keep.includes(i)) grid[j] = nearest(real[j] || LIST[i].rgb, keep); });
+  }
+  const sum = new Map();
+  grid.forEach((i, j) => { if (i >= 0 && real[j]) { const s = sum.get(i) || [0, 0, 0, 0]; real[j].forEach((v, n) => s[n] += v); s[3]++; sum.set(i, s); } });
+  grid.forEach((i, j) => { if (i >= 0) { const s = sum.get(i); real[j] = s ? s.slice(0, 3).map(v => v / s[3]) : LIST[i].rgb.slice(); } });
+}
+const mirrorIdx = k => { const x = k % GW; return k - x + GW - 1 - x; };
+function mirrorGrid() {
+  for (let y = 0; y < GH; y++) for (let x = 0; x < GW / 2; x++) {
+    const a = y * GW + x, b = y * GW + GW - 1 - x;
+    [grid[a], grid[b]] = [grid[b], grid[a]]; [real[a], real[b]] = [real[b], real[a]];
+  }
+}
+// Mirror toggled: edits move with their beads; a saved design (no source picture) is mirrored in place.
+$('mirror').addEventListener('input', () => {
+  edits = new Map([...edits].map(([k, v]) => [mirrorIdx(k), v])); undoStack.length = 0;
+  if (img) update(); else { mirrorGrid(); draw(); }
+});
+// Rotate the source picture by 90° clockwise; the bead picture is recalculated from it.
+$('rotate').onclick = () => {
+  if (!img) { log(t('Drehen geht nur mit einem Bild, nicht mit einem gespeicherten.')); return; }
+  const c = document.createElement('canvas'); c.width = img.height; c.height = img.width;
+  const g = c.getContext('2d'); g.translate(c.width, 0); g.rotate(Math.PI / 2); g.drawImage(img, 0, 0);
+  img = c; userBox = null; edits.clear(); undoStack.length = 0; $('cropReset').hidden = true;
+  bgRGB = detectBackground(img); trimBox = findTrim(img, +$('bgTol').value); renderVariants();
+};
 
 // ---- preview: beads on a peg board ----
 function draw() {
-  const cv = $('board'), W = cv.width, m = 34, cell = (W - m - 8) / Math.max(GW, GH);
-  cv.height = Math.round(m + GH * cell + 8);
+  const cv = $('board'), W = cv.width, u = W / 600, m = 34 * u, cell = (W - m - 8 * u) / Math.max(GW, GH);
+  const led = $('ledView').checked && !exporting;
+  cv.height = Math.round(m + GH * cell + 8 * u);
   const g = cv.getContext('2d');
-  g.fillStyle = '#fff'; g.fillRect(0, 0, W, cv.height);
-  g.fillStyle = '#333'; g.font = '14px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = led ? '#101012' : '#fff'; g.fillRect(0, 0, W, cv.height);
+  g.fillStyle = led ? '#888' : '#333'; g.font = Math.round(14 * u) + 'px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
   for (let p = 0; p < GW; p += N) for (const k of GW > N ? [12, 24] : [1, 5, 10, 15, 20, 24]) g.fillText(k, m + (p + k - .5) * cell, m / 2);
   g.textAlign = 'right';
-  for (let p = 0; p < GH; p += N) for (const k of GH > N ? [12, 24] : [1, 5, 10, 15, 20, 24]) g.fillText(k, m - 8, m + (p + k - .5) * cell);
+  for (let p = 0; p < GH; p += N) for (const k of GH > N ? [12, 24] : [1, 5, 10, 15, 20, 24]) g.fillText(k, m - 8 * u, m + (p + k - .5) * cell);
   g.textAlign = 'center';
-  g.strokeStyle = '#ddd'; g.lineWidth = 1;
+  g.strokeStyle = led ? '#26262a' : '#ddd'; g.lineWidth = u;
   for (let k = 0; k <= GW; k += 6) { g.beginPath(); g.moveTo(m + k * cell, m); g.lineTo(m + k * cell, m + GH * cell); g.stroke(); }
   for (let k = 0; k <= GH; k += 6) { g.beginPath(); g.moveTo(m, m + k * cell); g.lineTo(m + GW * cell, m + k * cell); g.stroke(); }
-  const counts = new Map(), plateCounts = new Map(), cols = stepColors(), multi = GW * GH > N * N;
-  const [px0, py0] = plateXY();
+  const counts = new Map(), plateCounts = new Map(), sel = stepSel(), multi = GW * GH > N * N && !exporting;
+  const [px0, py0] = plateXY(), e = emptyColor(), rest = restColor(), useReal = $('real').checked;
   for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
-    const i = grid[y * GW + x], cx = m + (x + .5) * cell, cy = m + (y + .5) * cell;
-    const onPlate = Math.floor(x / N) === px0 && Math.floor(y / N) === py0;
+    const k = y * GW + x, i = grid[k], cx = m + (x + .5) * cell, cy = m + (y + .5) * cell;
+    const onPlate = exporting || (Math.floor(x / N) === px0 && Math.floor(y / N) === py0), vis = onPlate && shown(i, sel, y % N);
+    if (i >= 0) { counts.set(i, (counts.get(i) || 0) + 1); if (onPlate) plateCounts.set(i, (plateCounts.get(i) || 0) + 1); }
     g.beginPath();
+    if (led) { // what the LEDs show: the code that is sent, turned back into a screen colour
+      const c = onPlate ? codeFor(i, real[k], vis, rest, e, useReal) : codeFor(i, real[k], true, rest, e, useReal);
+      g.arc(cx, cy, cell * .4, 0, 7); g.fillStyle = c ? `rgb(${rgbOf565(c)})` : '#1d1d20'; g.globalAlpha = onPlate ? 1 : .35; g.fill(); g.globalAlpha = 1;
+      continue;
+    }
     if (i < 0) { g.arc(cx, cy, cell * .14, 0, 7); g.fillStyle = '#d4d4d4'; g.fill(); continue; }
-    counts.set(i, (counts.get(i) || 0) + 1);
-    if (onPlate) plateCounts.set(i, (plateCounts.get(i) || 0) + 1);
-    g.globalAlpha = onPlate && shown(i, cols) ? 1 : multi && !onPlate ? .3 : .15; // other plates and other colour steps are faded
-    g.arc(cx, cy, cell * .44, 0, 7); g.fillStyle = $('real').checked && real[y * GW + x] ? `rgb(${real[y * GW + x].map(Math.round)})` : LIST[i].hex; g.fill();
-    g.lineWidth = 1.6; g.strokeStyle = '#1b1b1b'; g.stroke();
+    g.globalAlpha = vis ? 1 : multi && !onPlate ? .3 : .15; // other plates and other steps are faded
+    g.arc(cx, cy, cell * .44, 0, 7); g.fillStyle = useReal && real[k] ? `rgb(${real[k].map(Math.round)})` : LIST[i].hex; g.fill();
+    g.lineWidth = 1.6 * u; g.strokeStyle = '#1b1b1b'; g.stroke();
     g.beginPath(); g.arc(cx, cy, cell * .13, 0, 7); g.fillStyle = 'rgba(0,0,0,.25)'; g.fill(); // bead hole
     g.globalAlpha = 1;
   }
   if (multi) { // frame the selected plate, thin lines between plates
-    g.strokeStyle = '#999'; g.lineWidth = 1.5;
+    g.strokeStyle = '#999'; g.lineWidth = 1.5 * u;
     if (GW > N) { g.beginPath(); g.moveTo(m + N * cell, m); g.lineTo(m + N * cell, m + GH * cell); g.stroke(); }
     if (GH > N) { g.beginPath(); g.moveTo(m, m + N * cell); g.lineTo(m + GW * cell, m + N * cell); g.stroke(); }
-    g.strokeStyle = '#2a5bd7'; g.lineWidth = 3; g.strokeRect(m + px0 * N * cell, m + py0 * N * cell, N * cell, N * cell);
+    g.strokeStyle = '#2a5bd7'; g.lineWidth = 3 * u; g.strokeRect(m + px0 * N * cell, m + py0 * N * cell, N * cell, N * cell);
   }
-  if (step) {
-    const i = cols[step - 1], nOf = cols.length;
-    $('stepHint').textContent = (multi ? `Platte ${plateNo + 1}, ` : '') + `Schritt ${step} von ${nOf}: ${label(LIST[i])} (${plateCounts.get(i)} Perlen)` + ($('stepMode').value === 'build' && step > 1 ? ' + vorherige Farben' : '')
-      + (LIST[i].dev === 0 && $('stepRest').value === 'off' ? ' · Achtung: Schwarz ist am Gerät „aus“, nimm „Rest schwach grau“' : '')
-      + (LIST[i].dev === 2 && $('stepRest').value === 'white' ? ' · Achtung: Weiß auf weißem Rest ist nicht zu sehen, nimm „Rest schwach grau“' : '');
-  } else if (cols.length) $('stepHint').textContent = 'Ganzes Bild. Mit ▶ unten leuchtet nur die erste Farbe (die häufigste), dann die nächste.';
-  const si = cols[step - 1];
-  stepInfo = step && si !== undefined ? { hex: LIST[si].hex, text: `Farbe ${step} von ${cols.length}: ${label(LIST[si])} · ${plateCounts.get(si)} Perlen` } : null;
+  if (exporting) return;
+  const pre = multi ? t('Platte {0}, ', plateNo + 1) : '';
+  stepInfo = null;
+  if (step && sel.mode === 'row') {
+    const r = sel.rows[step - 1], n = plateCells().slice(r * N, r * N + N).filter(i => i >= 0).length;
+    stepInfo = { hex: null, text: t('Reihe {0} von {1} · {2} Perlen', r + 1, N, n) };
+    $('stepHint').textContent = pre + stepInfo.text;
+  } else if (step && sel.cols[step - 1] !== undefined) {
+    const i = sel.cols[step - 1];
+    stepInfo = { hex: LIST[i].hex, text: t('Farbe {0} von {1}: {2} · {3} Perlen', step, sel.cols.length, label(LIST[i]), plateCounts.get(i)) };
+    $('stepHint').textContent = pre + stepInfo.text + (sel.mode === 'build' && step > 1 ? t(' + vorherige Farben') : '')
+      + (LIST[i].dev === 0 && $('stepRest').value === 'off' ? t(' · Achtung: Schwarz ist am Gerät „aus“, nimm „Rest schwach grau“') : '')
+      + (LIST[i].dev === 2 && $('stepRest').value === 'white' ? t(' · Achtung: Weiß auf weißem Rest ist nicht zu sehen, nimm „Rest schwach grau“') : '');
+  } else if (sel.cols.length) $('stepHint').textContent = t('Ganzes Bild. Mit ▶ unten leuchtet nur die erste Farbe (die häufigste), dann die nächste.');
   const total = [...counts.values()].reduce((a, b) => a + b, 0);
-  const e = emptyColor();
-  $('emptyHint').textContent = total ? 'Leere Felder werden gesendet als: ' + (e < 0 ? 'aus' : PALETTE[e].name)
-    + (e < 0 && [...counts.keys()].some(i => LIST[i].dev === 0) ? ' (Achtung: sieht aus wie schwarze Perlen)' : '') : '';
+  $('emptyHint').textContent = total ? t('Leere Felder werden gesendet als: ') + (e < 0 ? t('aus') : t(PALETTE[e].name))
+    + (e < 0 && [...counts.keys()].some(i => LIST[i].dev === 0) ? t(' (Achtung: sieht aus wie schwarze Perlen)') : '') : '';
   $('legend').innerHTML = [...counts].sort((a, b) => b[1] - a[1])
     .map(([i, c]) => `<span><i style="background:${LIST[i].hex}"></i>${label(LIST[i])} ${c}</span>`).join('')
-    + (total ? `<span><b>${total} Perlen</b></span>` : '<span class="hint">Noch kein Bild gewählt.</span>');
-  syncBar();
+    + (total ? `<span><b>${t('{0} Perlen', total)}</b></span>` : `<span class="hint">${t('Noch kein Bild gewählt.')}</span>`);
+  syncBar(); saveSession();
 }
+// decode a device code back to a screen colour (inverse of rgb565's power curve)
+function rgbOf565(c) { return [[c >> 11 & 31, 28], [c >> 5 & 63, 56], [c & 31, 28]].map(([v, max]) => Math.round(255 * Math.sqrt(Math.min(1, v / max)))); }
 
 // Bottom bar: connection dot, status or current colour step, one main button (connect, then send).
 function syncBar() {
   const on = !!(device && device.gatt.connected);
-  $('sendImg').textContent = busy ? 'Sendet …' : on ? 'An Pixelator senden' : 'Verbinden';
+  $('sendImg').textContent = t(busy ? 'Sendet …' : on ? 'An Pixelator senden' : 'Verbinden');
   $('sendImg').disabled = busy;
   $('dot').classList.toggle('on', on);
-  $('chipText').textContent = on ? 'Verbunden' : reconnecting ? 'Verbinde …' : 'Getrennt';
+  $('chipText').textContent = t(on ? 'Verbunden' : reconnecting ? 'Verbinde …' : 'Getrennt');
   $('bar').classList.toggle('step', !!stepInfo);
-  $('barSw').hidden = !stepInfo;
-  if (stepInfo) $('barSw').style.background = stepInfo.hex;
+  $('barSw').hidden = !stepInfo?.hex;
+  if (stepInfo?.hex) $('barSw').style.background = stepInfo.hex;
   $('barText').textContent = stepInfo ? stepInfo.text : $('status').textContent;
   keepAwake(!!stepInfo);
 }
@@ -751,21 +908,46 @@ function emptyColor() {
 }
 
 // ---- UI wiring ----
-const label = p => (p.nr ? p.nr + ' ' : '') + p.name;
+const label = p => (p.nr ? p.nr + ' ' : '') + t(p.name);
+// My beads: which colours may be used is remembered per list (device colours, Hama)
+const ownKey = () => 'pixelator-off-' + (LIST === HAMA ? 'hama' : 'dev');
+function saveOwn() { try { localStorage.setItem(ownKey(), JSON.stringify(LIST.map((_, i) => i).filter(i => !$('pc' + i).checked))); } catch {} }
 function renderPalette() {
   LIST = $('hama').checked ? HAMA : PALETTE;
-  $('palHint').textContent = LIST === HAMA ? 'Hama-Perlen (Midi), die benutzt werden dürfen. Farbwerte sind angenähert.' : 'Farben des Pixelators, die benutzt werden dürfen:';
-  $('palette').innerHTML = LIST.map((p, i) => `<label${LIST === HAMA ? ` title="wird am Pixelator ${PALETTE[p.dev].name}"` : ''}><input type="checkbox" id="pc${i}" checked><i style="background:${p.hex}"></i>${label(p)}</label>`).join('');
+  let off; try { off = new Set(JSON.parse(localStorage.getItem(ownKey())) || []); } catch { off = new Set(); }
+  $('palTitle').textContent = LIST === HAMA ? t('Meine Perlen') : t('Erlaubte Farben');
+  $('palHint').textContent = LIST === HAMA ? t('Hake an, welche Hama-Perlen (Midi) du hast. Nur diese werden verwendet. Farbwerte sind angenähert.') : t('Farben des Pixelators, die benutzt werden dürfen:');
+  $('palette').innerHTML = LIST.map((p, i) => `<label${LIST === HAMA ? ` title="${t('wird am Pixelator {0}', t(PALETTE[p.dev].name))}"` : ''}><input type="checkbox" id="pc${i}"${off.has(i) ? '' : ' checked'}><i style="background:${p.hex}"></i>${label(p)}</label>`).join('');
   renderEditPal();
 }
 renderPalette();
-$('palette').addEventListener('input', update);
+$('palette').addEventListener('input', () => { saveOwn(); update(); });
 $('hama').addEventListener('input', () => { renderPalette(); update(); });
-const sliders = ['bgTol', 'zoom', 'ox', 'oy', 'bri', 'con', 'sat'];
-function showValues() { for (const id of sliders) $(id).nextElementSibling.value = $(id).value; }
+const sliders = ['bgTol', 'zoom', 'ox', 'oy', 'bri', 'con', 'sat', 'maxCols'];
+function showValues() { for (const id of sliders) $(id).nextElementSibling.value = id === 'maxCols' && $(id).value === '0' ? t('alle') : $(id).value; }
 let pending = 0;
 function update() { showValues(); cancelAnimationFrame(pending); pending = requestAnimationFrame(convert); }
 document.querySelectorAll('input[type=range], select:not(#stepMode):not(#stepRest):not(#plate), #trim, #dropBg, #emptyAs, #real').forEach(e => e.addEventListener('input', update));
+$('ledView').addEventListener('input', draw);
+$('mode').addEventListener('input', markVariant);
+// ---- mode variants: the same picture in all four modes, tap one to use it ----
+function renderVariants() {
+  if (!img) { $('variants').hidden = true; return; }
+  const keep = $('mode').value, keptEdits = edits, s0 = step, out = [];
+  edits = new Map();
+  for (const [m, name] of [['beads', 'Vorlage'], ['mode', 'Pixel-Art'], ['mean', 'Foto'], ['dither', 'Rasterung']]) {
+    $('mode').value = m; convert();
+    if (m === 'beads' && !beadsOk) continue; // no bead grid in this picture
+    const c = document.createElement('canvas'), s = 4; c.width = GW * s; c.height = GH * s; const g = c.getContext('2d');
+    grid.forEach((i, k) => { if (i >= 0) { g.fillStyle = $('real').checked && real[k] ? `rgb(${real[k].map(Math.round)})` : LIST[i].hex; g.beginPath(); g.arc((k % GW + .5) * s, ((k / GW | 0) + .5) * s, s * .45, 0, 7); g.fill(); } });
+    out.push([m, name, c.toDataURL()]);
+  }
+  $('mode').value = keep; edits = keptEdits; step = s0;
+  $('variants').innerHTML = out.map(([m, name, src]) => `<button type="button" data-m="${m}"><img src="${src}" alt="">${t(name)}</button>`).join('');
+  $('variants').hidden = false; markVariant(); convert();
+}
+function markVariant() { document.querySelectorAll('#variants button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === $('mode').value)); }
+$('variants').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { $('mode').value = b.dataset.m; markVariant(); update(); } });
 $('bgTol').addEventListener('change', () => { if (img) trimBox = findTrim(img, +$('bgTol').value); update(); });
 // every setting back to how the page loaded, crop included
 const START = [...document.querySelectorAll('#layout, #mode, #trim, #dropBg, #emptyAs, #pixOnly, #hama, #real, input[type=range]')]
@@ -776,17 +958,17 @@ $('reset').onclick = () => {
   if (img) trimBox = findTrim(img, +$('bgTol').value); update();
 };
 document.querySelectorAll('#align button').forEach(b => b.onclick = () => { align = b.dataset.a.split(',').map(Number); update(); });
-$('palAll').onclick = () => { document.querySelectorAll('#palette input').forEach(e => e.checked = true); update(); };
-$('palNone').onclick = () => { document.querySelectorAll('#palette input').forEach(e => e.checked = false); update(); };
+$('palAll').onclick = () => { document.querySelectorAll('#palette input').forEach(e => e.checked = true); saveOwn(); update(); };
+$('palNone').onclick = () => { document.querySelectorAll('#palette input').forEach(e => e.checked = false); saveOwn(); update(); };
 function loadImage(src, fallback, credit) {
   const im = new Image();
   if (/^https?:/.test(src)) im.crossOrigin = 'anonymous'; // pixels of web images are only readable with CORS
   im.onload = () => {
     img = im; userBox = null; edits.clear(); undoStack.length = 0; $('cropReset').hidden = true; $('src').hidden = $('srcHint').hidden = $('toPreview').hidden = false;
-    bgRGB = detectBackground(im); trimBox = findTrim(im, +$('bgTol').value); update();
+    bgRGB = detectBackground(im); trimBox = findTrim(im, +$('bgTol').value); showValues(); renderVariants();
     $('credit').replaceChildren(...(credit || []));
   };
-  im.onerror = () => { if (fallback) loadImage(fallback, null, credit); else $('credit').textContent = 'Bild konnte nicht geladen werden.'; };
+  im.onerror = () => { if (fallback) loadImage(fallback, null, credit); else $('credit').textContent = t('Bild konnte nicht geladen werden.'); };
   im.src = src;
 }
 for (const id of ['file', 'cam']) $(id).onchange = () => { const f = $(id).files[0]; if (f) loadImage(URL.createObjectURL(f)); $(id).value = ''; };
@@ -800,7 +982,7 @@ async function search(page) {
   const res = $('results');
   if (page === 1) res.replaceChildren();
   $('moreRow').hidden = true;
-  const note = document.createElement('p'); note.className = 'hint'; note.textContent = 'Suche …'; res.after(note);
+  const note = document.createElement('p'); note.className = 'hint'; note.textContent = t('Suche …'); res.after(note);
   try {
     const r = await fetch('https://api.openverse.org/v1/images/?' + new URLSearchParams({ q: searchQ, page, page_size: 20 }));
     const d = await r.json();
@@ -809,22 +991,22 @@ async function search(page) {
     for (const it of d.results) {
       const b = document.createElement('button'), im = document.createElement('img');
       b.type = 'button'; b.title = it.title || '';
-      im.loading = 'lazy'; im.alt = it.title || 'Bild'; im.src = it.thumbnail || it.url;
+      im.loading = 'lazy'; im.alt = it.title || t('Bild'); im.src = it.thumbnail || it.url;
       im.onerror = () => b.remove();
       b.append(im);
       b.onclick = () => {
         const a = document.createElement('a');
         a.href = it.foreign_landing_url || it.url; a.target = '_blank'; a.rel = 'noopener';
-        a.textContent = (it.title || 'Bild') + (it.creator ? ' von ' + it.creator : '');
-        const lic = ' · Lizenz CC ' + String(it.license || '').toUpperCase() + ' ' + (it.license_version || '');
-        loadImage(it.url, it.thumbnail, ['Quelle: ', a, lic]);
+        a.textContent = it.creator ? t('{0} von {1}', it.title || t('Bild'), it.creator) : it.title || t('Bild');
+        const lic = t(' · Lizenz CC ') + String(it.license || '').toUpperCase() + ' ' + (it.license_version || '');
+        loadImage(it.url, it.thumbnail, [t('Quelle: '), a, lic]);
         $('src').scrollIntoView({ behavior: 'smooth', block: 'center' });
       };
       res.append(b);
     }
-    note.textContent = d.results.length ? '' : (page === 1 ? 'Nichts gefunden. Anderes Wort probieren, auch auf Englisch.' : '');
+    note.textContent = d.results.length ? '' : (page === 1 ? t('Nichts gefunden. Anderes Wort probieren, auch auf Englisch.') : '');
     $('moreRow').hidden = d.results.length < 20;
-  } catch (e) { note.textContent = 'Suche fehlgeschlagen: ' + e.message; }
+  } catch (e) { note.textContent = t('Suche fehlgeschlagen: {0}', e.message); }
   if (!note.textContent) note.remove();
 }
 $('searchForm').onsubmit = e => {
@@ -844,8 +1026,8 @@ function log(msg) {
 const hex = bytes => [...bytes].map(b => b.toString(16).padStart(2, '0')).join(' ');
 const parseHex = s => new Uint8Array(s.trim().split(/[\s,]+/).filter(Boolean).map(x => parseInt(x, 16)));
 $('status').textContent = !window.isSecureContext
-  ? 'Bluetooth gesperrt: Seite gilt nicht als sicher. Chrome-Flag „unsafely-treat-insecure-origin-as-secure“ mit ' + location.origin + ' setzen und Chrome neu starten.'
-  : !navigator.bluetooth ? 'Dieser Browser hat kein Web Bluetooth. Chrome verwenden.' : 'Bereit. Nicht verbunden.';
+  ? t('Bluetooth gesperrt: Seite gilt nicht als sicher. Chrome-Flag „unsafely-treat-insecure-origin-as-secure“ mit {0} setzen und Chrome neu starten.', location.origin)
+  : t(!navigator.bluetooth ? 'Dieser Browser hat kein Web Bluetooth. Chrome verwenden.' : 'Bereit. Nicht verbunden.');
 syncBar();
 
 function setConnected(on) {
@@ -861,17 +1043,17 @@ async function write(bytes) {
 async function connectWithRetry(tries = 4) {
   for (let i = 1; ; i++) {
     try { return await device.gatt.connect(); }
-    catch (e) { log('Verbindungsversuch ' + i + ' fehlgeschlagen: ' + e.message); if (i >= tries) throw e; await new Promise(r => setTimeout(r, 1000)); }
+    catch (e) { log(t('Verbindungsversuch {0} fehlgeschlagen: {1}', i, e.message)); if (i >= tries) throw e; await new Promise(r => setTimeout(r, 1000)); }
   }
 }
 async function connect(opts) {
-  if (!navigator.bluetooth) { log('Fehler: Dieser Browser kann kein Web Bluetooth. Chrome verwenden.'); return; }
+  if (!navigator.bluetooth) { log(t('Fehler: {0}', t('Dieser Browser hat kein Web Bluetooth. Chrome verwenden.'))); return; }
   try {
     device = await navigator.bluetooth.requestDevice({ ...opts, optionalServices: SERVICES });
-    log('Gewählt: ' + (device.name || '(ohne Namen)'));
+    log(t('Gewählt: {0}', device.name || t('(ohne Namen)')));
     device.addEventListener('gattserverdisconnected', onLost);
     await attach();
-  } catch (e) { log('Fehler: ' + e.message); }
+  } catch (e) { log(t('Fehler: {0}', e.message)); }
 }
 // GATT connection + characteristic + notifications for the chosen device; also used to reconnect.
 async function attach() {
@@ -880,28 +1062,28 @@ async function attach() {
   ch = null;
   for (const s of await server.getPrimaryServices())
     for (const c of await s.getCharacteristics()) if (!ch && CHAR_UUIDS.includes(c.uuid)) ch = c;
-  if (!ch) { log('Schnittstelle ffe6 nicht gefunden. Ist das wirklich der Pixelator?'); server.disconnect(); return; }
+  if (!ch) { log(t('Schnittstelle ffe6 nicht gefunden. Ist das wirklich der Pixelator?')); server.disconnect(); return; }
   ch.addEventListener('characteristicvaluechanged', e => {
     const b = new Uint8Array(e.target.value.buffer), txt = new TextDecoder().decode(b);
     msgs.push(txt);
     log('<- ' + hex(b) + '   "' + txt.replace(/[^\x20-\x7e]/g, '.') + '"');
   });
   await ch.startNotifications();
-  log('Verbunden mit ' + (device.name || 'Gerät') + '.');
+  log(t('Verbunden mit {0}.', device.name || t('Gerät')));
   setConnected(true);
 }
 // Lost without "Trennen": try again for about half a minute (the Pixelator may just have restarted).
 async function onLost() {
   setConnected(false);
-  if (manualOff || reconnecting) { log('Verbindung getrennt.'); return; }
-  reconnecting = true; log('Verbindung verloren, verbinde neu …');
+  if (manualOff || reconnecting) { log(t('Verbindung getrennt.')); return; }
+  reconnecting = true; log(t('Verbindung verloren, verbinde neu …'));
   for (let i = 0; i < 5 && !manualOff; i++) {
     await new Promise(r => setTimeout(r, 2000 + i * 2000));
     if (manualOff) break;
-    try { await attach(); break; } catch (e) { log('Neu verbinden fehlgeschlagen (' + (i + 1) + '/5).'); }
+    try { await attach(); break; } catch (e) { log(t('Neu verbinden fehlgeschlagen ({0}/5).', i + 1)); }
   }
   reconnecting = false;
-  if (!(device && device.gatt.connected)) log('Nicht verbunden. Unten auf „Verbinden“ tippen.');
+  if (!(device && device.gatt.connected)) log(t('Nicht verbunden. Unten auf „Verbinden“ tippen.'));
   syncBar();
 }
 $('connect').onclick = () => connect({ acceptAllDevices: true });
@@ -910,7 +1092,7 @@ $('disconnect').onclick = () => { manualOff = true; device?.gatt.disconnect(); }
 $('clear').onclick = () => $('log').textContent = '';
 async function sendHex(s) {
   try { const b = parseHex(s); log('-> ' + hex(b)); await write(b); }
-  catch (e) { log('Fehler: ' + e.message); }
+  catch (e) { log(t('Fehler: {0}', e.message)); }
 }
 document.querySelectorAll('.cmd').forEach(b => b.onclick = () => sendHex(b.dataset.hex));
 $('sendRaw').onclick = () => sendHex($('raw').value);
@@ -934,10 +1116,10 @@ function setLayout() {
   const [bx, by] = $('layout').value.split('x').map(Number);
   if (GW === bx * N && GH === by * N) return;
   GW = bx * N; GH = by * N; plateNo = 0; grid = new Array(GW * GH).fill(-1); real = new Array(GW * GH).fill(null); edits.clear(); undoStack.length = 0;
-  $('sizeLabel').textContent = `(${GW} × ${GH}` + (bx * by > 1 ? `, ${bx * by} Platten; Platte antippen zum Auswählen)` : ')');
+  $('sizeLabel').textContent = bx * by > 1 ? t('({0} × {1}, {2} Platten; Platte antippen zum Auswählen)', GW, GH, bx * by) : `(${GW} × ${GH})`;
   const names = PLATE_NAMES[$('layout').value];
   $('plateRow').hidden = !names;
-  $('plate').innerHTML = (names || []).map((n, i) => `<option value="${i}">Platte ${i + 1} (${n})</option>`).join('');
+  $('plate').innerHTML = (names || []).map((n, i) => `<option value="${i}">${t('Platte {0} ({1})', i + 1, t(n))}</option>`).join('');
 }
 $('plate').addEventListener('input', () => { plateNo = +$('plate').value; step = 0; draw(); });
 $('board').addEventListener('click', e => { // tap a plate in the preview to pick it
@@ -1043,16 +1225,16 @@ function designNow(name) {
   return { v: 1, name, date: new Date().toISOString(), layout: $('layout').value, w: GW, h: GH, cells, list: LIST === HAMA ? 'hama' : 'dev', idx: grid.slice(), thumb: c.toDataURL() };
 }
 function openDesign(d) {
-  if (!d || !Array.isArray(d.cells) || d.cells.length !== d.w * d.h || !$('layout').querySelector(`option[value="${d.layout}"]`)) { log('Gespeichertes Bild ist ungültig.'); return; }
+  if (!d || !Array.isArray(d.cells) || d.cells.length !== d.w * d.h || !$('layout').querySelector(`option[value="${d.layout}"]`)) { log(t('Gespeichertes Bild ist ungültig.')); return; }
   img = null; edits.clear(); undoStack.length = 0;
-  $('src').hidden = $('srcHint').hidden = true; $('credit').textContent = 'Geöffnet: ' + d.name; $('gridHint').textContent = '';
+  $('src').hidden = $('srcHint').hidden = true; $('credit').textContent = t('Geöffnet: {0}', d.name); $('gridHint').textContent = '';
   $('layout').value = d.layout; setLayout();
   const allowed = allowedColors(), sameList = d.list === (LIST === HAMA ? 'hama' : 'dev') && Array.isArray(d.idx) && d.idx.length === d.cells.length;
   d.cells.forEach((h, k) => {
     const rc = /^[0-9a-f]{6}$/i.test(h) ? [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)) : null;
     real[k] = rc; grid[k] = !rc || !allowed.length ? -1 : sameList && LIST[d.idx[k]] ? d.idx[k] : nearest(rc, allowed);
   });
-  $('toPreview').hidden = true;
+  $('toPreview').hidden = $('variants').hidden = true;
   step = 0; draw(); showTab('vorschau');
 }
 function loadDesigns() { try { return JSON.parse(localStorage.getItem(STORE)) || []; } catch { return []; } }
@@ -1062,23 +1244,23 @@ function renderDesigns() {
     const f = document.createElement('figure'), im = document.createElement('img'), cap = document.createElement('figcaption'), row = document.createElement('div');
     im.src = d.thumb; im.alt = d.name; cap.textContent = d.name; row.className = 'row';
     const o = document.createElement('button'), x = document.createElement('button');
-    o.type = x.type = 'button'; o.textContent = 'Öffnen'; x.textContent = 'Löschen';
+    o.type = x.type = 'button'; o.textContent = t('Öffnen'); x.textContent = t('Löschen');
     o.onclick = () => openDesign(d);
-    x.onclick = () => { if (confirm(`„${d.name}“ löschen?`)) { const l = loadDesigns(); l.splice(i, 1); localStorage.setItem(STORE, JSON.stringify(l)); renderDesigns(); } };
+    x.onclick = () => { if (confirm(t('„{0}“ löschen?', d.name))) { const l = loadDesigns(); l.splice(i, 1); localStorage.setItem(STORE, JSON.stringify(l)); renderDesigns(); } };
     row.append(o, x); f.append(im, cap, row); return f;
   }));
-  if (!list.length) $('designs').innerHTML = '<p class="hint">Noch nichts gespeichert.</p>';
+  if (!list.length) $('designs').innerHTML = `<p class="hint">${t('Noch nichts gespeichert.')}</p>`;
 }
 $('saveDesign').onclick = () => {
-  if (!grid.some(i => i >= 0)) { log('Die Vorschau ist leer, nichts zu speichern.'); return; }
-  const name = (prompt('Wie soll das Bild heißen?', 'Bild ' + new Date().toLocaleString('de-DE')) || '').trim(); if (!name) return;
+  if (!grid.some(i => i >= 0)) { log(t('Die Vorschau ist leer, nichts zu speichern.')); return; }
+  const name = (prompt(t('Wie soll das Bild heißen?'), t('Bild {0}', new Date().toLocaleString(LOC))) || '').trim(); if (!name) return;
   const list = loadDesigns(); list.unshift(designNow(name));
-  try { localStorage.setItem(STORE, JSON.stringify(list)); } catch { log('Speicher voll: bitte alte Bilder löschen oder als Datei speichern.'); return; }
+  try { localStorage.setItem(STORE, JSON.stringify(list)); } catch { log(t('Speicher voll: bitte alte Bilder löschen oder als Datei speichern.')); return; }
   renderDesigns();
 };
 $('exportDesign').onclick = () => {
-  if (!grid.some(i => i >= 0)) { log('Die Vorschau ist leer, nichts zu speichern.'); return; }
-  const name = (prompt('Wie soll die Datei heißen?', 'Pixelator-Bild ' + new Date().toLocaleDateString('de-DE')) || '').trim(); if (!name) return;
+  if (!grid.some(i => i >= 0)) { log(t('Die Vorschau ist leer, nichts zu speichern.')); return; }
+  const name = (prompt(t('Wie soll die Datei heißen?'), t('Pixelator-Bild {0}', new Date().toLocaleDateString(LOC))) || '').trim(); if (!name) return;
   const d = designNow(name), a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(d)], { type: 'application/json' }));
   a.download = name.replace(/[\\/:*?"<>|]+/g, '-') + '.json'; a.click();
@@ -1088,22 +1270,88 @@ $('pickDesign').onclick = () => $('importDesign').click();
 $('importDesign').onchange = async () => {
   const f = $('importDesign').files[0]; if (!f) return;
   try { const d = JSON.parse(await f.text()); d.name = d.name || f.name.replace(/\.json$/, ''); openDesign(d); }
-  catch { log('Datei ist kein gespeichertes Pixelator-Bild.'); }
+  catch { log(t('Datei ist kein gespeichertes Pixelator-Bild.')); }
   $('importDesign').value = '';
 };
 renderDesigns();
+// ---- progress: the current bead picture, plate and step, restored when the app opens again ----
+const SESSION = 'pixelator-session';
+function saveSession() {
+  clearTimeout(saveT);
+  saveT = setTimeout(() => {
+    if (!grid.some(i => i >= 0)) return;
+    try { localStorage.setItem(SESSION, JSON.stringify({ d: designNow(t('Letzte Sitzung')), step, plateNo, stepMode: $('stepMode').value })); } catch {}
+  }, 800);
+}
+function restoreSession() {
+  let s; try { s = JSON.parse(localStorage.getItem(SESSION)); } catch {}
+  if (!s || !s.d) return;
+  openDesign(s.d); if (!grid.some(i => i >= 0)) return;
+  if ($('stepMode').querySelector(`option[value="${s.stepMode}"]`)) $('stepMode').value = s.stepMode;
+  if (s.plateNo > 0 && s.plateNo < GW * GH / (N * N)) { plateNo = s.plateNo; $('plate').value = plateNo; }
+  step = Math.max(0, Math.min(s.step | 0, stepCount())); draw();
+  log(t('Letzte Sitzung fortgesetzt.'));
+}
+// ---- template: the bead picture with grid numbers and a shopping list, to share or print ----
+function templateCanvas() {
+  const cv = $('board'), w0 = cv.width, s0 = step;
+  exporting = true; step = 0; cv.width = 1800; draw();
+  const counts = new Map(); grid.forEach(i => i >= 0 && counts.set(i, (counts.get(i) || 0) + 1));
+  const list = [...counts].sort((a, b) => b[1] - a[1]), total = list.reduce((a, [, c]) => a + c, 0);
+  const pad = 60, rowH = 58, colW = 900, listY = pad + 80 + cv.height + 50;
+  const out = document.createElement('canvas'); out.width = cv.width + 2 * pad; out.height = listY + 70 + Math.ceil(list.length / 2) * rowH + pad;
+  const g = out.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, out.width, out.height); g.fillStyle = '#0a0a0a'; g.textBaseline = 'middle';
+  g.font = '600 46px Chivo, system-ui'; g.fillText(`${t('Perlenvorlage')} · ${GW} × ${GH}`, pad, pad + 30);
+  g.drawImage(cv, pad, pad + 80);
+  g.font = '600 36px Chivo, system-ui'; g.fillText(`${t('Einkaufsliste')} · ${t('{0} Perlen gesamt', total)}`, pad, listY + 20);
+  g.font = '30px Chivo, system-ui';
+  list.forEach(([i, c], n) => {
+    const x = pad + (n % 2) * colW, y = listY + 90 + Math.floor(n / 2) * rowH;
+    g.beginPath(); g.arc(x + 20, y, 19, 0, 7); g.fillStyle = LIST[i].hex; g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#1b1b1b'; g.stroke();
+    g.fillStyle = '#0a0a0a'; g.textAlign = 'left'; g.fillText(label(LIST[i]), x + 56, y);
+    g.textAlign = 'right'; g.fillText(c, x + colW - 60, y); g.textAlign = 'left';
+  });
+  exporting = false; step = s0; cv.width = w0; draw();
+  return out;
+}
+const isEmpty = () => { if (grid.some(i => i >= 0)) return false; log(t('Die Vorschau ist leer, nichts zu speichern.')); return true; };
+$('shareTpl').onclick = async () => {
+  if (isEmpty()) return;
+  const blob = await new Promise(r => templateCanvas().toBlob(r, 'image/png'));
+  const file = new File([blob], t('Perlenvorlage') + '.png', { type: 'image/png' });
+  if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: t('Perlenvorlage') }); } catch {} return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000); log(t('Vorlage gespeichert.'));
+};
+$('printTpl').onclick = () => {
+  if (isEmpty()) return;
+  const im = new Image(); im.alt = ''; im.onload = () => print(); im.src = templateCanvas().toDataURL();
+  $('printArea').replaceChildren(im);
+};
 // ---- colour steps: 0 = whole picture, k = k-th colour, most used first ----
 
 function stepColors() { const c = new Map(); plateCells().forEach(i => i >= 0 && c.set(i, (c.get(i) || 0) + 1)); return [...c].sort((a, b) => b[1] - a[1]).map(x => x[0]); }
-function shown(i, cols) { if (!step) return true; const k = cols.indexOf(i); return $('stepMode').value === 'build' ? k < step : k === step - 1; }
-// device codes for the current frame; in a step, other beads and empty cells are grey (1) or off
+// rows of the current plate that hold beads (for row by row)
+function stepRows() { const p = plateCells(), out = []; for (let r = 0; r < N; r++) if (p.slice(r * N, r * N + N).some(i => i >= 0)) out.push(r); return out; }
+function stepSel() { const mode = $('stepMode').value; return { mode, cols: stepColors(), rows: mode === 'row' ? stepRows() : [] }; }
+function stepCount(sel = stepSel()) { return sel.mode === 'row' ? sel.rows.length : sel.cols.length; }
+// is bead i (in plate row r) lit in the current step?
+function shown(i, sel, r) {
+  if (!step) return true;
+  if (sel.mode === 'row') return r === sel.rows[step - 1];
+  const k = sel.cols.indexOf(i); return sel.mode === 'build' ? k < step : k === step - 1;
+}
+function restColor() { return { dim: 1, white: 2, off: -1 }[$('stepRest').value]; }
+// the device code of one cell; in a step, other beads and empty cells take the rest colour
+function codeFor(i, rc, vis, rest, e, useReal) {
+  if (i >= 0 && useReal && rc && vis) return rgb565(rc);
+  const j = i < 0 ? (step ? rest : e) : vis ? LIST[i].dev : rest; return j < 0 ? 0 : PALETTE[j].code;
+}
+// device codes for the current frame
 function frameCodes() {
-  const cols = stepColors(), e = emptyColor(), rest = { dim: 1, white: 2, off: -1 }[$('stepRest').value];
-  const rc = plateCells(real), useReal = $('real').checked;
-  return plateCells().map((i, k) => {
-    if (i >= 0 && useReal && rc[k] && shown(i, cols)) return rgb565(rc[k]);
-    const j = i < 0 ? (step ? rest : e) : shown(i, cols) ? LIST[i].dev : rest; return j < 0 ? 0 : PALETTE[j].code;
-  });
+  const sel = stepSel(), e = emptyColor(), rest = restColor(), rc = plateCells(real), useReal = $('real').checked;
+  return plateCells().map((i, k) => codeFor(i, rc[k], shown(i, sel, Math.floor(k / N)), rest, e, useReal));
 }
 // Device codes of the 16 colours look like a ~2.0 power curve topping out at 28/56/28 (white = E71C).
 // shortcut: one curve fitted by eye to hand-tuned codes, measure on the device if colours look off
@@ -1113,7 +1361,7 @@ function rgb565([r, g, b]) {
 }
 console.assert(rgb565([255, 255, 255]) === 0xE71C && rgb565([0, 0, 0]) === 0 && rgb565([255, 0, 0]) === 0xE000, 'rgb565 self-check');
 async function goStep(s) {
-  const n = stepColors().length; if (!n || busy) return;
+  const n = stepCount(); if (!n || busy) return;
   step = (s % (n + 1) + n + 1) % (n + 1); draw();
   if (device && device.gatt.connected) await sendCodes(frameCodes());
 }
@@ -1126,11 +1374,19 @@ for (const id of ['stepMode', 'stepRest']) $(id).addEventListener('input', () =>
   const c = frameCodes(); console.assert(c[0] === PALETTE[LIST[3].dev].code && c[2] === PALETTE[1].code && c[3] === PALETTE[1].code, 'step self-check');
   step = 0; grid.splice(0, N * N, ...g0);
 }
+{ // self-check: row by row lights only the first bead row; max colours 1 leaves one colour
+  const g0 = grid.slice(), r0 = real.slice(); grid.fill(-1); real.fill(null); grid[0] = grid[1] = 3; grid[N + 1] = 5;
+  $('stepMode').value = 'row'; step = 1;
+  const c = frameCodes(); console.assert(c[0] === PALETTE[LIST[3].dev].code && c[N + 1] === PALETTE[1].code, 'row self-check');
+  $('stepMode').value = 'single'; step = 0;
+  $('maxCols').value = 1; limitColours(); console.assert(grid[N + 1] === 3, 'max colours self-check'); $('maxCols').value = 0;
+  grid.splice(0, grid.length, ...g0); real.splice(0, real.length, ...r0);
+}
 $('sendImg').onclick = () => {
   if (!(device && device.gatt.connected)) return $('connectSmart').click();
   step = 0; draw(); sendCodes(frameCodes());
 };
-const done = () => { log('Fertig: Bild ist auf dem Pixelator.'); navigator.vibrate?.(80); };
+const done = () => { log(t('Fertig: Bild ist auf dem Pixelator.')); navigator.vibrate?.(80); };
 async function sendCodes(codes) {
   if (busy) return; busy = true;
   const data = new Uint8Array(N * N * 2);
@@ -1141,21 +1397,22 @@ async function sendCodes(codes) {
   try {
     let mark = msgs.length;
     await sendHex('01 00 00 00 ' + hex([PKT]) + ' 00 ' + hex([BATCH]) + ' 00');
-    if (!await waitMsg(mark, /OK_01/, 2000)) { log('Keine Antwort „OK_01“ auf den Start-Befehl, Abbruch.'); return; }
+    if (!await waitMsg(mark, /OK_01/, 2000)) { log(t('Keine Antwort „OK_01“ auf den Start-Befehl, Abbruch.')); return; }
     for (let i = 0; i < packets.length; i += BATCH) {
-      if (!device.gatt.connected) { log('Abbruch: Verbindung weg.'); return; }
+      if (!device.gatt.connected) { log(t('Abbruch: Verbindung weg.')); return; }
       mark = msgs.length;
       for (const p of packets.slice(i, i + BATCH)) await write(p);
       $('progress').value = Math.min(1, (i + BATCH) / packets.length);
       const r = await waitMsg(mark, /OK|Done|Interrupted|^[ODI]/, 3000);
-      if (!r) { log('Keine Antwort vom Pixelator, Abbruch.'); return; }
-      if (/^I/.test(r)) { log('Pixelator meldet Abbruch: ' + r); return; }
+      if (!r) { log(t('Keine Antwort vom Pixelator, Abbruch.')); return; }
+      if (/^I/.test(r)) { log(t('Pixelator meldet Abbruch: {0}', r)); return; }
       if (/Done|^D/.test(r)) { done(); return; }
     }
-    if (await waitMsg(msgs.length - 1, /Done|^D/, 3000)) done(); else log('Alle Pakete gesendet, aber kein „Done“ erhalten.');
-  } catch (e) { log('Fehler beim Senden: ' + e.message); }
+    if (await waitMsg(msgs.length - 1, /Done|^D/, 3000)) done(); else log(t('Alle Pakete gesendet, aber kein „Done“ erhalten.'));
+  } catch (e) { log(t('Fehler beim Senden: {0}', e.message)); }
   finally { busy = false; syncBar(); }
 }
+restoreSession();
 // offline use once installed (only on https; the local test server has no service worker)
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
