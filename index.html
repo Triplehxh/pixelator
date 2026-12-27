@@ -10,11 +10,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<!-- shortcut: font from Google Fonts, offline the system font takes over; self-host the woff2 if that matters -->
-<link href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="preload" href="chivo.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+  /* Chivo (SIL Open Font License), variable 400-700, Latin subset, served with the app so it works offline */
+  @font-face { font-family: Chivo; src: url(chivo.woff2) format('woff2'); font-weight: 400 700; font-display: swap; }
   /* Palette "white-signal-red" and type "Chivo" dealt by tasteskill: neutral ground so the bead colours carry the colour, one red accent. */
   :root {
     color-scheme: light;
@@ -1426,7 +1425,7 @@ async function sendCodes(codes) {
 }
 restoreSession();
 // offline use once installed (only on https; the local test server has no service worker)
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(e => console.warn('offline copy unavailable:', e.message));
 }
 </script>
 </body>
