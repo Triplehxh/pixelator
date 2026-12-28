@@ -365,14 +365,6 @@
       <input type="text" id="raw" value="09 00 00 00 00 00 00 00" aria-label="Befehl in Hex" style="flex:1 1 220px; font-family:ui-monospace,monospace">
       <button id="sendRaw" disabled>Senden</button>
     </div>
-    <h3>Helligkeit (Test)</h3>
-    <p class="hint" style="margin:0 0 .5rem">Der Befehl zum Einstellen ist noch unbekannt. Wähle eine Position, schiebe den Regler und schau, ob sich das Brett ändert. Die Antworten des Pixelators stehen im Log.</p>
-    <label>Position <select id="briPos"><option value="2">Byte 2–3</option><option value="4">Byte 4–5</option><option value="6">Byte 6–7</option></select></label>
-    <label class="s">Wert <input type="range" id="briVal" min="0" max="255" value="128"><output id="briOut">128</output></label>
-    <div class="row" style="margin:.4rem 0 .6rem">
-      <button class="cmd" id="briSend" type="button" disabled>Helligkeit senden</button>
-      <button class="cmd" data-hex="10 00 00 00 00 00 00 00" type="button" disabled>Helligkeit lesen</button>
-    </div>
     <div id="log"></div>
     <button id="clear" style="margin-top:.5rem">Log leeren</button>
   </details>
@@ -484,8 +476,6 @@ const EN = {
   'Letzte Sitzung fortgesetzt.': 'Last session restored.', 'Drehen geht nur mit einem Bild, nicht mit einem gespeicherten.': 'Rotating needs an image, not a saved design.',
   '✓ fertig': '✓ done', 'Antippen: als fertig abhaken': 'Tap to tick off as done', '{0} fertig': '{0} done',
   'Link teilen': 'Share link', 'Link kopiert.': 'Link copied.', 'Geteiltes Bild': 'Shared image', 'Geteiltes Bild geöffnet.': 'Shared image opened.', 'Link ist ungültig.': 'The link is invalid.',
-  'Helligkeit (Test)': 'Brightness (test)', 'Position': 'Position', 'Wert': 'Value', 'Helligkeit senden': 'Send brightness', 'Helligkeit lesen': 'Read brightness',
-  'Der Befehl zum Einstellen ist noch unbekannt. Wähle eine Position, schiebe den Regler und schau, ob sich das Brett ändert. Die Antworten des Pixelators stehen im Log.': 'The command to set it is not known yet. Pick a position, move the slider and see whether the board changes. The Pixelator’s replies are in the log.',
   'Heller Modus': 'Light mode', 'Dunkler Modus': 'Dark mode',
   'Perlenvorlage': 'Bead template', 'Einkaufsliste': 'Shopping list', '{0} Perlen gesamt': '{0} beads in total', 'Vorlage gespeichert.': 'Template saved.',
   // colour names
@@ -1130,12 +1120,6 @@ async function sendHex(s) {
   catch (e) { log(t('Fehler: {0}', e.message)); }
 }
 document.querySelectorAll('.cmd').forEach(b => b.onclick = () => sendHex(b.dataset.hex));
-// Brightness test: 0x0f is "update brightness" on a related device (2 bytes, little-endian); where the value goes on the Pixelator is unknown.
-function briHex() { const b = new Array(8).fill(0), v = +$('briVal').value, at = +$('briPos').value; b[0] = 0x0f; b[at] = v & 255; b[at + 1] = v >> 8; return b.map(x => x.toString(16).padStart(2, '0')).join(' '); }
-console.assert((() => { $('briPos').value = '6'; $('briVal').value = 200; const h = briHex(); $('briPos').value = '2'; $('briVal').value = 128; return h === '0f 00 00 00 00 00 c8 00'; })(), 'brightness self-check');
-$('briSend').onclick = () => sendHex(briHex());
-$('briVal').addEventListener('input', () => $('briOut').textContent = $('briVal').value);
-$('briVal').addEventListener('change', () => { if (device?.gatt.connected) sendHex(briHex()); }); // on release, so the device is not flooded
 $('sendRaw').onclick = () => sendHex($('raw').value);
 
 function waitMsg(from, re, ms) {
