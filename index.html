@@ -67,7 +67,7 @@
   .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
   .row.fill > button { flex: 1 1 0; }
   input, select { font: inherit; font-size: 16px; color: var(--ink); }
-  select, input[type=text], input[type=search] { min-height: 44px; padding: .45rem .7rem; border-radius: var(--r-s); border: 1px solid var(--line); background: var(--card); }
+  select, input[type=text], input[type=search], input[type=number] { min-height: 44px; padding: .45rem .7rem; border-radius: var(--r-s); border: 1px solid var(--line); background: var(--card); }
   input[type=search] { flex: 1 1 200px; }
   input[type=checkbox], input[type=range] { accent-color: var(--accent); }
   input[type=checkbox] { width: 1.25rem; height: 1.25rem; vertical-align: -.25rem; margin: 0 .35rem 0 0; }
@@ -101,7 +101,10 @@
   #palette { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .5rem; }
   #palette label { display: inline-flex; align-items: center; gap: .3rem; font-size: 14px; border: 1px solid var(--line); border-radius: 999px; min-height: 40px; padding: .2rem .75rem .2rem .45rem; }
   #palette label input { margin: 0; }
-  #palette i, #legend i { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--ring); display: inline-block; flex: none; }
+  #stock { display: grid; gap: .4rem; }
+  #stock label { display: grid; grid-template-columns: 18px 1fr 6.5rem; align-items: center; gap: .6rem; }
+  #stock input { width: 100%; text-align: right; }
+  #palette i, #legend i, #stock i { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--ring); display: inline-block; flex: none; }
 
   /* preview */
   #boardWrap { overflow: auto; border-radius: 14px; background: #fff; margin: .6rem 0; max-height: 72vh; overscroll-behavior: contain; }
@@ -356,6 +359,18 @@
   </div>
 </section>
 
+<section id="stockSec" hidden>
+  <h2>Perlen-Vorrat</h2>
+  <p class="hint" style="margin:0 0 .6rem">Trag ein, wie viele Perlen du von jeder Farbe hast. Die Einkaufsliste zeigt dann nur, was fehlt.</p>
+  <p id="need" style="margin:0 0 .8rem;font-weight:500"></p>
+  <div id="stock"></div>
+</section>
+
+<section>
+  <h2>Einstellungen</h2>
+  <label class="chk"><input type="checkbox" id="useStock"> Perlen-Vorrat verwalten</label>
+</section>
+
 <section>
   <details>
     <summary>Technik: Befehle und Log</summary>
@@ -476,6 +491,10 @@ const EN = {
   'Letzte Sitzung fortgesetzt.': 'Last session restored.', 'Drehen geht nur mit einem Bild, nicht mit einem gespeicherten.': 'Rotating needs an image, not a saved design.',
   '✓ fertig': '✓ done', 'Antippen: als fertig abhaken': 'Tap to tick off as done', '{0} fertig': '{0} done',
   'Link teilen': 'Share link', 'Link kopiert.': 'Link copied.', 'Geteiltes Bild': 'Shared image', 'Geteiltes Bild geöffnet.': 'Shared image opened.', 'Link ist ungültig.': 'The link is invalid.',
+  'Perlen-Vorrat': 'Bead stock', 'Einstellungen': 'Settings', 'Perlen-Vorrat verwalten': 'Manage bead stock',
+  'Trag ein, wie viele Perlen du von jeder Farbe hast. Die Einkaufsliste zeigt dann nur, was fehlt.': 'Enter how many beads of each colour you have. The shopping list then shows only what is missing.',
+  'Für dieses Bild fehlen: {0}': 'Missing for this image: {0}', 'Du hast alle Perlen für dieses Bild.': 'You have all the beads for this image.',
+  '{0} fehlen': '{0} missing', 'fehlt {0}': '{0} missing', 'alles da': 'all there',
   'Heller Modus': 'Light mode', 'Dunkler Modus': 'Dark mode',
   'Perlenvorlage': 'Bead template', 'Einkaufsliste': 'Shopping list', '{0} Perlen gesamt': '{0} beads in total', 'Vorlage gespeichert.': 'Template saved.',
   // colour names
@@ -883,7 +902,7 @@ function draw() {
   $('legend').innerHTML = [...counts].sort((a, b) => b[1] - a[1])
     .map(([i, c]) => `<span><button type="button" data-i="${i}" aria-pressed="${done.has(`c${plateNo}:${i}`)}" class="${done.has(`c${plateNo}:${i}`) ? 'done' : ''}" title="${t('Antippen: als fertig abhaken')}"><i style="background:${LIST[i].hex}"></i>${label(LIST[i])} ${c}</button></span>`).join('')
     + (total ? `<span><b>${t('{0} Perlen', total)}</b>${nDone ? ' · ✓ ' + t('{0} fertig', nDone) : ''}</span>` : `<span class="hint">${t('Noch kein Bild gewählt.')}</span>`);
-  syncBar(); saveSession();
+  syncBar(); saveSession(); renderNeed();
 }
 // decode a device code back to a screen colour (inverse of rgb565's power curve)
 function rgbOf565(c) { return [[c >> 11 & 31, 28], [c >> 5 & 63, 56], [c & 31, 28]].map(([v, max]) => Math.round(255 * Math.sqrt(Math.min(1, v / max)))); }
@@ -936,6 +955,32 @@ function emptyColor() {
 const label = p => (p.nr ? p.nr + ' ' : '') + t(p.name);
 // My beads: which colours may be used is remembered per list (device colours, Hama)
 const ownKey = () => 'pixelator-off-' + (LIST === HAMA ? 'hama' : 'dev');
+// Bead stock (optional, off by default): how many beads of each colour are at home, per list (device colours, Hama)
+function stockOn() { try { return localStorage.getItem('pixelator-stock-on') === '1'; } catch { return false; } }
+function loadStock() { try { return JSON.parse(localStorage.getItem('pixelator-stock-' + (LIST === HAMA ? 'hama' : 'dev'))) || {}; } catch { return {}; } }
+function missingOf(counts, stock = loadStock()) { return [...counts].map(([i, c]) => [i, Math.max(0, c - (stock[i] | 0))]).filter(([, m]) => m > 0); }
+function renderStock() {
+  const on = stockOn(); $('useStock').checked = on; $('stockSec').hidden = !on;
+  if (!on) return;
+  const st = loadStock();
+  $('stock').innerHTML = LIST.map((p, i) => `<label><i style="background:${p.hex}"></i><span>${label(p)}</span><input type="number" inputmode="numeric" min="0" max="99999" data-i="${i}" value="${st[i] || ''}" placeholder="0" aria-label="${label(p)}"></label>`).join('');
+  renderNeed();
+}
+function renderNeed() {
+  if (!stockOn()) return;
+  const counts = new Map(); grid.forEach(i => i >= 0 && counts.set(i, (counts.get(i) || 0) + 1));
+  const miss = missingOf(counts).sort((a, b) => b[1] - a[1]);
+  $('need').textContent = !counts.size ? '' : miss.length
+    ? t('Für dieses Bild fehlen: {0}', miss.map(([i, m]) => `${m} × ${t(LIST[i].name)}`).join(', ')) : t('Du hast alle Perlen für dieses Bild.');
+}
+$('useStock').onchange = () => { try { localStorage.setItem('pixelator-stock-on', $('useStock').checked ? '1' : '0'); } catch {} renderStock(); };
+$('stock').addEventListener('input', e => {
+  const st = loadStock(), i = e.target.dataset.i, v = Math.min(99999, Math.max(0, parseInt(e.target.value, 10) || 0));
+  if (v) st[i] = v; else delete st[i];
+  try { localStorage.setItem('pixelator-stock-' + (LIST === HAMA ? 'hama' : 'dev'), JSON.stringify(st)); } catch {}
+  renderNeed();
+});
+console.assert(JSON.stringify(missingOf(new Map([[0, 10], [1, 5]]), { 0: 4, 1: 9 })) === '[[0,6]]', 'stock self-check');
 function saveOwn() { try { localStorage.setItem(ownKey(), JSON.stringify(LIST.map((_, i) => i).filter(i => !$('pc' + i).checked))); } catch {} }
 function renderPalette() {
   LIST = $('hama').checked ? HAMA : PALETTE;
@@ -943,7 +988,7 @@ function renderPalette() {
   $('palTitle').textContent = LIST === HAMA ? t('Meine Perlen') : t('Erlaubte Farben');
   $('palHint').textContent = LIST === HAMA ? t('Hake an, welche Hama-Perlen (Midi) du hast. Nur diese werden verwendet. Farbwerte sind angenähert.') : t('Farben des Pixelators, die benutzt werden dürfen:');
   $('palette').innerHTML = LIST.map((p, i) => `<label${LIST === HAMA ? ` title="${t('wird am Pixelator {0}', t(PALETTE[p.dev].name))}"` : ''}><input type="checkbox" id="pc${i}"${off.has(i) ? '' : ' checked'}><i style="background:${p.hex}"></i>${label(p)}</label>`).join('');
-  renderEditPal();
+  renderEditPal(); renderStock();
 }
 renderPalette();
 $('palette').addEventListener('input', () => { saveOwn(); update(); });
@@ -1374,13 +1419,14 @@ function templateCanvas() {
   g.fillStyle = '#fff'; g.fillRect(0, 0, out.width, out.height); g.fillStyle = '#0a0a0a'; g.textBaseline = 'middle';
   g.font = '600 46px Chivo, system-ui'; g.fillText(`${t('Perlenvorlage')} · ${GW} × ${GH}`, pad, pad + 30);
   g.drawImage(cv, pad, pad + 80);
-  g.font = '600 36px Chivo, system-ui'; g.fillText(`${t('Einkaufsliste')} · ${t('{0} Perlen gesamt', total)}`, pad, listY + 20);
+  const useSt = stockOn(), miss = new Map(useSt ? missingOf(counts) : []), missTotal = [...miss.values()].reduce((a, b) => a + b, 0);
+  g.font = '600 36px Chivo, system-ui'; g.fillText(`${t('Einkaufsliste')} · ${t('{0} Perlen gesamt', total)}${useSt ? ' · ' + (missTotal ? t('{0} fehlen', missTotal) : t('alles da')) : ''}`, pad, listY + 20);
   g.font = '30px Chivo, system-ui';
   list.forEach(([i, c], n) => {
     const x = pad + (n % 2) * colW, y = listY + 90 + Math.floor(n / 2) * rowH;
     g.beginPath(); g.arc(x + 20, y, 19, 0, 7); g.fillStyle = LIST[i].hex; g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#1b1b1b'; g.stroke();
     g.fillStyle = '#0a0a0a'; g.textAlign = 'left'; g.fillText(label(LIST[i]), x + 56, y);
-    g.textAlign = 'right'; g.fillText(c, x + colW - 60, y); g.textAlign = 'left';
+    g.textAlign = 'right'; g.fillText(useSt ? `${c} · ${miss.get(i) ? t('fehlt {0}', miss.get(i)) : '✓'}` : c, x + colW - 60, y); g.textAlign = 'left';
   });
   exporting = false; step = s0; cv.width = w0; draw();
   return out;
